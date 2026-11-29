@@ -24,6 +24,11 @@ public struct SpaceLensCleanupPolicy: Sendable {
         guard !protectedRoots.contains(where: { path == $0 || isDescendant(path, of: $0) }) else {
             return .ineligible(reason: "This is a protected system location.")
         }
+        // Fail-closed: a cloud-only placeholder moved to the Trash is not
+        // recoverable from there, so it must be downloaded first.
+        guard !item.isDataless else {
+            return .ineligible(reason: "This item is cloud-only — download it before moving it to the Trash.")
+        }
         guard FileManager.default.isWritableFile(atPath: path) else {
             return .ineligible(reason: "You don’t have permission to move this item to Trash.")
         }

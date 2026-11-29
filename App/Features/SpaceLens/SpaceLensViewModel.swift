@@ -79,6 +79,8 @@ final class SpaceLensViewModel {
         let isDirectory: Bool
         let descendantCount: Int
         let lastModified: Date?
+        /// SF_DATALESS placeholder — shown with a "Cloud-only" badge, never cleanable.
+        var isDataless: Bool = false
         /// Position in the level's size-descending order — the treemap1…8 ramp index
         /// (spec §5.5). By Type cells carry their `FileCategory` order instead, so a
         /// type keeps one colour across scans and the legend matches the map.
@@ -606,7 +608,8 @@ final class SpaceLensViewModel {
                         rect: .zero,
                         isDirectory: node.kind == .directory,
                         descendantCount: node.kind == .directory ? tree.descendantCount(of: index) : 0,
-                        lastModified: scannedItemsByPath[path]?.lastModified)
+                        lastModified: scannedItemsByPath[path]?.lastModified,
+                        isDataless: node.isDataless)
                     return (path, item)
                 }
                 // Paths moved this session are gone from the map (Back to Map stays true).
@@ -755,7 +758,7 @@ final class SpaceLensViewModel {
             deviceID: scanned?.deviceID,
             inode: scanned?.inode,
             linkCount: scanned?.linkCount,
-            isDataless: scanned?.isDataless ?? false,
+            isDataless: scanned?.isDataless ?? displayItem.isDataless,
             mtimeNanoseconds: scanned?.mtimeNanoseconds
         )
     }

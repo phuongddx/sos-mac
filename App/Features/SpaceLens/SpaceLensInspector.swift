@@ -49,6 +49,11 @@ struct SpaceLensInspector: View {
         case .some(let item):
             ReviewDetailView.KeyRow(label: "Size", value: sizeText(item.size))
             ReviewDetailView.KeyRow(label: "Kind", value: item.isDirectory ? "Folder" : "File")
+            if item.isDataless {
+                ReviewDetailView.FreeRow {
+                    BadgeView(text: "Cloud-only", style: .neutral, systemImage: "icloud")
+                }
+            }
             if item.isDirectory {
                 ReviewDetailView.KeyRow(label: "Contains", value: "\(item.descendantCount) item\(item.descendantCount == 1 ? "" : "s")")
             }
@@ -144,6 +149,9 @@ struct SpaceLensInspector: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                            if item.isDataless {
+                                BadgeView(text: "Cloud-only", style: .neutral, systemImage: "icloud")
+                            }
                             Text(ConfirmItemList.sizeText(for: item.size))
                                 .font(Theme.Font.callout)
                                 .foregroundStyle(Theme.Color.textSecondary)

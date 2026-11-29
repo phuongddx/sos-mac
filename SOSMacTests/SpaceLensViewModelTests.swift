@@ -24,9 +24,18 @@ struct SpaceLensViewModelTests {
         (url.path as NSString).standardizingPath
     }
 
+    /// Allocated bytes of a file (st_blocks * 512) — what the scanner reports.
+    private func allocatedBytes(_ url: URL) -> Int64 {
+        var st = stat()
+        guard lstat(url.path, &st) == 0 else { return -1 }
+        return Int64(st.st_blocks) * 512
+    }
+
     /// A hermetic temp tree with a shape that exercises everything:
-    /// `big.dat` (100 000 — always a cell), `Nested/` (30 000, two files), and three
-    /// small files (600 total, each < 0.4 % of the level) for the smaller-items merge.
+    /// `big.dat` (4 MiB — always a cell), `Nested/` (two files), and three small
+    /// files (one allocation block each — 4096 on APFS) for the smaller-items merge.
+    /// Sizes are allocated bytes, so `big.dat` is large enough that one block stays
+    /// under the 0.4 % threshold of the level total.
     private func makeTree() throws -> URL {
         let root = fileManager.temporaryDirectory
             .appendingPathComponent("spacelens-\(UUID().uuidString)", isDirectory: true)
@@ -36,7 +45,7 @@ struct SpaceLensViewModelTests {
             try Data(repeating: 0x61, count: bytes)
                 .write(to: directory.appendingPathComponent(name))
         }
-        try makeFile("big.dat", in: root, bytes: 100_000)
+        try makeFile("big.dat", in: root, bytes: 4 * 1024 * 1024)
         let nested = root.appendingPathComponent("Nested", isDirectory: true)
         try fileManager.createDirectory(at: nested, withIntermediateDirectories: true)
         try makeFile("nested-0.dat", in: nested, bytes: 20_000)
@@ -230,9 +239,12 @@ struct SpaceLensViewModelTests {
         let (viewModel, root) = try await scanTree()
         defer { try? fileManager.removeItem(at: root) }
 
-        // Level total 130 600 → threshold 522.4: the three small files merge.
+        // Level total ≈ 4.2 MiB → threshold ≈ 17 KB: each one-block small file is
+        // below it and the three merge (3 × the allocation quantum, 12288 on APFS).
+        let quantum = allocatedBytes(root.appendingPathComponent("small-0.dat"))
         let bucket = cell(viewModel, named: "3 smaller items")
-        #expect(bucket?.size == 600)
+        #expect(quantum > 0)
+        #expect(bucket?.size == 3 * quantum)
         #expect(bucket?.isDirectory == false)
         #expect(cells(viewModel).filter { $0.isSmallerBucket }.count == 1)
     }
@@ -245,7 +257,7 @@ struct SpaceLensViewModelTests {
         defer { try? fileManager.removeItem(at: root) }
         let library = root.appendingPathComponent("Library", isDirectory: true)
         try fileManager.createDirectory(at: library, withIntermediateDirectories: true)
-        try Data(repeating: 0x62, count: 10_000)
+        try Data(repeating: 0x62, count: 100_000)
             .write(to: library.appendingPathComponent("settings.dat"))
 
         let viewModel = makeViewModel(root: root)
@@ -521,9 +533,19 @@ struct SpaceLensViewModelTests {
         }
         #expect(big.kind == .file)
         #expect(nested.kind == .directory)
-        // The folder shows its tree total (30 000), not the FTS entry's own size.
+        // The folder shows its tree total (allocated children), not the FTS
+        // entry's own size. Track B made sizes allocated (st_blocks × 512), so
+        // the expectation is computed from the children's real stats rather
+        // than hardcoded logical byte counts.
         #expect(nested.size == nestedCell.size)
-        #expect(nested.size == 30_000)
+        var expectedNested: Int64 = 0
+        for name in ["nested-0.dat", "nested-1.dat"] {
+            var child = stat()
+            let childPath = (nested.path as NSString).appendingPathComponent(name)
+            #expect(lstat(childPath, &child) == 0)
+            expectedNested += Int64(child.st_blocks) * 512
+        }
+        #expect(nested.size == expectedNested)
     }
 
     @Test("a file rewritten after it was selected is refused at clean time and stays put")
@@ -559,6 +581,7 @@ struct SpaceLensViewModelTests {
         select(viewModel, named: "Nested")
         let cart = viewModel.cleanupItems
         let big = cart.first { !$0.path.hasSuffix("Nested") }!
+        let nestedBytes = cart.first { $0.path.hasSuffix("Nested") }!.size
 
         // The file disappears before the clean runs (test fixture management only):
         // the real Cleaner fails on it and the Done state must say so.
@@ -580,7 +603,8 @@ struct SpaceLensViewModelTests {
         }
         #expect(movedCount == 1)
         #expect(failedCount == 1)
-        #expect(movedBytes == 30_000)
+        #expect(movedBytes == nestedBytes)
+        #expect(nestedBytes > 0)
         #expect(viewModel.lastFailedItems.count == 1)
         #expect(viewModel.lastFailedItems.first?.item.path == big.path)
         #expect(!viewModel.lastFailedItems.first!.reason.isEmpty)

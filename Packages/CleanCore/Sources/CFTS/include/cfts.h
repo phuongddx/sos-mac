@@ -30,8 +30,11 @@ static inline short cfts_entry_info(const FTSENT *ent) {
     return ent->fts_info;
 }
 
+// Allocated size (st_blocks * 512 — the `du` convention), not the logical
+// st_size: a 100-byte file occupies one filesystem block, a sparse or
+// dataless file occupies none. Null-safe: no stat data reads as 0.
 static inline off_t cfts_entry_size(const FTSENT *ent) {
-    return ent->fts_statp ? ent->fts_statp->st_size : 0;
+    return ent->fts_statp ? (off_t)ent->fts_statp->st_blocks * 512 : 0;
 }
 
 static inline time_t cfts_entry_atime(const FTSENT *ent) {
