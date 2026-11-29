@@ -4,10 +4,18 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  # TEMPORARY registration trigger: GitHub only lists (and lets you dispatch)
+  # a workflow after it has run once or reached the default branch. This
+  # pull_request trigger lets it run once on the PR branch; the job-level
+  # guard below keeps that run a no-op. Remove both in the next commit.
+  pull_request:
+    paths:
+      - '.github/workflows/mas-release.yml'
 
 jobs:
   mas-release:
     name: Archive & export the App Store .pkg
+    if: github.event_name != 'pull_request'
     # Same image as CI: the codebase needs the Xcode 27 SDK.
     runs-on: xcode-27
     # GitHub Environment `mas-release` holds the Apple Distribution p12, the
