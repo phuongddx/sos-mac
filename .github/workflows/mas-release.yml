@@ -1,0 +1,172 @@
+name: MAS Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  mas-release:
+    name: Archive & export the App Store .pkg
+    # Same image as CI: the codebase needs the Xcode 27 SDK.
+    runs-on: xcode-27
+    # GitHub Environment `mas-release` holds the Apple Distribution p12, the
+    # Mac Installer p12, the provisioning profile and the temp-keychain
+    # password (see docs/mas/target.md). This workflow NEVER uploads to App
+    # Store Connect and holds NO App Store Connect API key: Store Ops
+    # downloads the .pkg artifact and uploads it from a trusted machine.
+    environment: mas-release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out (full history so CURRENT_PROJECT_VERSION = commit count)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify toolchain
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "xcodebuild -version:"
+          xcodebuild -version
+
+      # The yara stack is vendored in Packages/CleanCore/Vendor, so the build
+      # is hermetic — xcodegen is the only Homebrew dependency.
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      # Manual temp keychain (same recipe as the Developer ID release
+      # workflow): create, unlock, import both certificates, set the
+      # partition list so codesign/xcodebuild can use the keys
+      # non-interactively, then make it the default keychain for the job.
+      # Deleted in the `always()` step below.
+      - name: Import Apple Distribution & Mac Installer certificates
+        env:
+          MAS_CERTIFICATE_APPLE_DISTRIBUTION: ${{ secrets.MAS_CERTIFICATE_APPLE_DISTRIBUTION }}
+          MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD: ${{ secrets.MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD }}
+          MAS_CERTIFICATE_MAC_INSTALLER: ${{ secrets.MAS_CERTIFICATE_MAC_INSTALLER }}
+          MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD: ${{ secrets.MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD }}
+          MAS_KEYCHAIN_PASSWORD: ${{ secrets.MAS_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security unlock-keychain -p "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo -n "$MAS_CERTIFICATE_APPLE_DISTRIBUTION" \
+            | base64 --decode -o "$RUNNER_TEMP/AppleDistribution.p12"
+          echo -n "$MAS_CERTIFICATE_MAC_INSTALLER" \
+            | base64 --decode -o "$RUNNER_TEMP/MacInstaller.p12"
+          security import "$RUNNER_TEMP/AppleDistribution.p12" -k "$KEYCHAIN" \
+            -P "$MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security import "$RUNNER_TEMP/MacInstaller.p12" -k "$KEYCHAIN" \
+            -P "$MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: \
+            -s -k "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          security default-keychain -s "$KEYCHAIN"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+      - name: Install Mac App Store provisioning profile
+        env:
+          MAS_PROVISIONING_PROFILE: ${{ secrets.MAS_PROVISIONING_PROFILE }}
+        run: |
+          set -euo pipefail
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR"
+          echo -n "$MAS_PROVISIONING_PROFILE" \
+            | base64 --decode -o "$PROFILE_DIR/SOSMacMAS.mobileprovision"
+          # Fail closed: the profile must decrypt and its Name must match
+          # the one referenced by Scripts/ExportOptions-MAS-CI.plist.
+          PROFILE_NAME="$(security cms -D -i "$PROFILE_DIR/SOSMacMAS.mobileprovision" \
+            | sed -n 's/.*<key>Name<\/key>\s*<string>\(.*\)<\/string>.*/\1/p' | head -1)"
+          echo "Installed profile: $PROFILE_NAME"
+          [[ "$PROFILE_NAME" == "SOSMac MAS" ]] || {
+            echo "Profile name mismatch — ExportOptions-MAS-CI.plist expects 'SOSMac MAS'"; exit 1; }
+          security cms -D -i "$PROFILE_DIR/SOSMacMAS.mobileprovision" \
+            | grep -A1 -E '<key>ExpirationDate</key>|<key>application-identifier</key>'
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive SOSMacMAS (Release, manual signing)
+        run: |
+          set -euo pipefail
+          xcodebuild archive -jobs 2 \
+            -project SOSMac.xcodeproj -scheme SOSMacMAS \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/SOSMacMAS.xcarchive" \
+            CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=K2TYLYAWMK \
+            CODE_SIGN_IDENTITY='Apple Distribution' \
+            SWIFT_ENABLE_BATCH_MODE=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -quiet
+
+      # Manual signing (no API key, no -allowProvisioningUpdates): the
+      # profile is installed above and referenced by
+      # Scripts/ExportOptions-MAS-CI.plist. Export signs the .pkg with the
+      # "3rd Party Mac Developer Installer" identity from the keychain.
+      - name: Export Mac App Store .pkg
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/export"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/SOSMacMAS.xcarchive" \
+            -exportOptionsPlist Scripts/ExportOptions-MAS-CI.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -quiet
+          ls -la "$RUNNER_TEMP/export"
+          PKG="$RUNNER_TEMP/export/SOSMacMAS.pkg"
+          [[ -f "$PKG" ]] || { echo "export did not produce SOSMacMAS.pkg"; exit 1; }
+
+      - name: Verify installer signature
+        run: |
+          set -euo pipefail
+          PKG="$RUNNER_TEMP/export/SOSMacMAS.pkg"
+          pkgutil --check-signature "$PKG"
+
+      - name: Stage .pkg + dSYMs for upload
+        run: |
+          set -euo pipefail
+          PKG="$RUNNER_TEMP/export/SOSMacMAS.pkg"
+          MARKETING_VERSION="$(xcodebuild -project SOSMac.xcodeproj -scheme SOSMacMAS \
+            -configuration Release -destination 'generic/platform=macOS' -showBuildSettings 2>/dev/null \
+            | awk '/ MARKETING_VERSION =/{sub(/^ +MARKETING_VERSION = /,"");print}' | tail -1)"
+          BUILD="$(git rev-list --count HEAD)"
+          mv "$PKG" "$RUNNER_TEMP/export/SOSMacMAS-${MARKETING_VERSION}-${BUILD}.pkg"
+          if [[ -d "$RUNNER_TEMP/SOSMacMAS.xcarchive/dSYMs" ]] \
+            && ls "$RUNNER_TEMP/SOSMacMAS.xcarchive/dSYMs"/*.dSYM >/dev/null 2>&1; then
+            (cd "$RUNNER_TEMP/SOSMacMAS.xcarchive" \
+              && zip -qry "$RUNNER_TEMP/export/SOSMacMAS-dSYMs.zip" dSYMs)
+          else
+            echo "no dSYMs in the archive"
+          fi
+          ls -la "$RUNNER_TEMP/export"
+      - name: Upload .pkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOSMacMAS-pkg
+          path: ${{ runner.temp }}/export/*.pkg
+          if-no-files-found: error
+      - name: Upload dSYMs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOSMacMAS-dSYMs
+          path: ${{ runner.temp }}/export/SOSMacMAS-dSYMs.zip
+          if-no-files-found: ignore
+
+      - name: Delete temporary keychain
+        if: always()
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          if security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1; then
+            security default-keychain -s login.keychain-db || true
+            security list-keychains -d user -s login.keychain-db || true
+            security delete-keychain "$KEYCHAIN" || true
+          fi

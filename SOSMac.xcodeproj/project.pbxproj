@@ -1100,7 +1100,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nDEST=\"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems\"\nmkdir -p \"$DEST\"\nrm -rf \"$DEST/MenuBarHelperMAS.app\"\ncp -R \"${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app\" \"$DEST/MenuBarHelperMAS.app\"\n";
+			shellScript = "set -e\nDEST=\"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems\"\nmkdir -p \"$DEST\"\nrm -rf \"$DEST/MenuBarHelperMAS.app\"\n# ditto (not cp -R): with SKIP_INSTALL=YES the built product is a\n# relative symlink into UninstalledProducts — ditto copies the real\n# bundle, cp -R would copy the symlink itself.\nditto \"${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app\" \"$DEST/MenuBarHelperMAS.app\"\n";
 		};
 		CEA77A50A807EDC359AE63E6 /* Embed Privileged Helper */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1780,6 +1780,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 			};
@@ -1832,6 +1833,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 			};

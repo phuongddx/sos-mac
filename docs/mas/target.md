@@ -82,9 +82,31 @@ licenses. YARA rules ship in the bundle as before.
 
 ## Export
 
-`Scripts/ExportOptions-MAS.plist` (`method=app-store-connect`,
-`signingStyle=automatic`). Do not upload from CI; export locally and submit
-through Transporter/App Store Connect after Phương configures signing.
+Two export paths, same `SOSMacMAS` scheme:
+
+- **CI — `.github/workflows/mas-release.yml`** (tag `v*` push and
+  `workflow_dispatch`): manual signing with the `mas-release` GitHub
+  environment. It imports the Apple Distribution and Mac Installer p12s
+  into a temporary keychain, installs the **"SOSMac MAS"** provisioning
+  profile, archives `SOSMacMAS` (Release; `CURRENT_PROJECT_VERSION` = commit
+  count) and exports the `.pkg` with `Scripts/ExportOptions-MAS-CI.plist`
+  (`signingStyle=manual`, profile "SOSMac MAS"). The workflow uploads
+  `.pkg` + dSYMs as GitHub artifacts and stops there — it never uploads to
+  App Store Connect and holds no ASC API key; Store Ops downloads the
+  artifact and uploads with `asc` from the trusted machine.
+- **Local — `Scripts/ExportOptions-MAS.plist`** (`signingStyle=automatic`)
+  stays for Xcode-based local exports.
+
+Secrets (environment `mas-release`, set with `gh secret set --env
+mas-release`, values via stdin): `MAS_CERTIFICATE_APPLE_DISTRIBUTION` +
+`MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD` (p12, base64 + password),
+`MAS_CERTIFICATE_MAC_INSTALLER` + `MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD`
+(p12, base64 + password), `MAS_PROVISIONING_PROFILE` (profile, base64) and
+`MAS_KEYCHAIN_PASSWORD` (temp keychain). No ASC API key belongs here.
+
+`MenuBarHelperMAS` embeds with `ditto` and `SKIP_INSTALL=YES` (same fix as
+the Developer ID helper) so the archive stays single-product and
+`-exportArchive` accepts it.
 
 ## What Phương must do on App Store Connect / Apple Developer
 
