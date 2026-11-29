@@ -45,6 +45,16 @@ DIST_PASS="$(openssl rand -base64 24)"
 INSTALLER_PASS="$(openssl rand -base64 24)"
 KEYCHAIN_PASS="$(openssl rand -base64 24)"
 
+# `openssl pkcs12 -export` on OpenSSL 3+/4 defaults to MAC SHA-256 + PBES2
+# (AES-256), which macOS `security import` cannot verify: it fails with
+# "MAC verification failed ... (wrong password?)" even with the right
+# password (this broke MAS Release run 46253512394). `-legacy` produces the
+# 3DES/SHA-1 p12 that `security import` reads. LibreSSL (/usr/bin/openssl)
+# has no -legacy flag and already emits that format, so fall back to plain.
+p12_export() {
+  openssl pkcs12 -export -legacy "$@" 2>/dev/null || openssl pkcs12 -export "$@"
+}
+
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/mas-secrets.XXXXXX")"
 trap 'rm -f "$WORK"/* 2>/dev/null || true; rmdir "$WORK" 2>/dev/null || true' EXIT
 chmod 700 "$WORK"
@@ -112,11 +122,11 @@ if key is None:
 (work / 'dist.crt').write_text(cert + '\n')
 (work / 'dist.key').write_text(key + '\n')
 PY
-openssl pkcs12 -export -inkey "$WORK/dist.key" -in "$WORK/dist.crt" \
+p12_export -inkey "$WORK/dist.key" -in "$WORK/dist.crt" \
   -name "$DIST_CN" -passout "pass:$DIST_PASS" -out "$WORK/AppleDistribution.p12"
 
 echo "== 3/4 Build the Mac Installer p12 from the CSR files =="
-openssl pkcs12 -export -inkey "$INSTALLER_KEY" -in "$INSTALLER_CER" \
+p12_export -inkey "$INSTALLER_KEY" -in "$INSTALLER_CER" \
   -name "3rd Party Mac Developer Installer: Doan Duy Phuong ($TEAM)" \
   -passout "pass:$INSTALLER_PASS" -out "$WORK/MacInstaller.p12"
 
