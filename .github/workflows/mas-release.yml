@@ -130,7 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           PKG="$RUNNER_TEMP/export/SOSMacMAS.pkg"
-          pkgutil --check-signature "$PKG"
+          pkgutil --check-signature "$PKG" | tee "$RUNNER_TEMP/pkg-signature.txt"
+          # Fail closed: the .pkg must be signed with the Mac Installer
+          # Distribution identity of this team, not any other cert.
+          grep -q '3rd Party Mac Developer Installer: Doan Duy Phuong (K2TYLYAWMK)' \
+            "$RUNNER_TEMP/pkg-signature.txt"
 
       - name: Stage .pkg + dSYMs for upload
         run: |
