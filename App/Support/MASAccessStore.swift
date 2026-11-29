@@ -108,6 +108,18 @@ final class MASAccessStore {
         return url.path
     }
 
+    /// Whether FSEvents live updates may watch `path`: only the folder the
+    /// person granted (and whose security-scoped bookmark is stored here, so
+    /// its scope is held for the session) delivers events in the sandbox —
+    /// watching anything else would silently report nothing. Fail closed: a
+    /// missing or stale bookmark, or a different folder, returns false and
+    /// the map falls back to its staleness badge.
+    func canWatchSpaceLensRoot(_ path: String) -> Bool {
+        guard let url = bookmarks.resolveURL(forKey: Self.spaceLensKey) else { return false }
+        return (url.path as NSString).standardizingPath
+            == (path as NSString).standardizingPath
+    }
+
     // MARK: - Internals
 
     @discardableResult

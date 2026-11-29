@@ -75,7 +75,7 @@ struct SpaceLensScanProfileTests {
         for run in 1...2 {
             let clock = ContinuousClock()
             let start = clock.now
-            let (_, items) = await DiskTreeScanner(rootPath: root).buildTree()
+            let (_, items, _) = await DiskTreeScanner(rootPath: root).buildTree()
             let finished = ProfileRun(items: items.count, seconds: start.duration(to: clock.now).asSeconds)
             buildRuns.append(finished)
             print("buildTree run \(run): items=\(finished.items)  seconds=\(finished.formattedSeconds)  items/s=\(finished.formattedRate)")

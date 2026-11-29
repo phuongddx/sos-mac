@@ -189,6 +189,56 @@ Files:
 Done when: numbers recorded, decision written, CleanCore tests still green with the
 profile test skipped by default (CI unchanged).
 
+## PR E — FSEvents live update (full #7, after Track B): partial rescan
+
+The spec deferred the full variant "until after Track B lands"; Track B (#33) and
+Track C (#34) are on `main`, so this PR implements it. Branch
+`feat/space-lens-fsevents` from `origin/main`.
+
+Design (the mutable-tree/generation model the spec called out):
+
+1. **New** `Packages/CleanCore/Sources/CleanCore/SpaceLens/SpaceLensEventWatcher.swift`
+   — FSEvents wrapper (`kFSEventStreamCreateFlagFileEvents`, latency-window
+   coalescing, serial-queue delivery, fail-closed `start()`). `@unchecked Sendable`
+   justified by queue-confined state; C callback holds the watcher unretained and
+   `deinit` invalidates first.
+2. **New** `…/SpaceLensEventCoalescer.swift` — pure: changed paths → deepest *known*
+   directory at-or-above (covers file writes, creations, deletions, renames and
+   brand-new chains without parsing event flags), overlapping roots collapse to the
+   top-most; paths outside the scan root are dropped.
+3. **New** `…/SpaceLensItemMerger.swift` — pure: swap each re-walked subtree's flat
+   items for the new ones (empty = the subtree is gone), always returned
+   parents-first.
+4. **New** `…/SpaceLensTreeBuilder.swift` — the tree-construction loop extracted
+   from `DiskTreeScanner.buildTree` (root node, parent lookup, scan-wide hard-link
+   dedup, size recompute) plus a directory-path → node-index map. A partial rebuild
+   goes through the exact same path as a full scan.
+5. **New** `…/SpaceLensLiveUpdater.swift` — one update: coalesce → device filter →
+   partial `FTS_XDEV` walks → merge → rebuild. Mount boundary: a subtree root whose
+   lstat device differs from the scan root's (a mount that replaced it) is skipped;
+   an unlstatable root is gone/unreadable and is removed, matching full-rescan
+   truth. Snapshot without a root device → no update (fail closed).
+6. `DiskTreeScanner.buildTree` now delegates tree construction to the builder and
+   returns the directory map; `SpaceLensViewModel` starts the watcher after a scan
+   (gated by `canWatchRoot`), applies updates only on the results screen (events
+   during review/clean/done are staged and flushed on return), remaps the breadcrumb
+   by path, clears the selection, re-baselines the staleness badge, and calls
+   `noteMapChanged()` so the existing scan-id gate refuses a pre-update cart. A
+   watcher-generation token drops in-flight batches from a watcher a newer scan
+   replaced. MAS: `ModuleStore` passes `MASAccessStore.canWatchSpaceLensRoot` —
+   only a bookmark-held folder is watched (Dev builds watch every root).
+7. Tests: CleanCore suites for the coalescer, merger, builder (parity with the
+   scanner), live updater (real temp trees + injected device reader for the
+   boundary), and the watcher (lifecycle + one real event-delivery case);
+   `SpaceLensViewModelTests` adds live-update, gate, remap, staging and
+   watcher-gate coverage. No new App files → no `xcodegen generate`.
+
+Safety: no delete path changes at all — fingerprint revalidation
+(`FileIdentityValidator` in `Cleaner.clean`) and the scan-id gate keep guarding
+every move; the watcher only *reads* to refresh the map.
+
+Done when: full verification block green in the worktree; PR opened against `main`.
+
 ---
 
 ## Fan-out protocol (SOS Mac)
