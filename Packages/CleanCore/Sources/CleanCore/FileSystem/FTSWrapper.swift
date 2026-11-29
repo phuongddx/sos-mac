@@ -6,7 +6,16 @@ import Foundation
 /// Space Lens, Duplicate Finder), so buffering the full result set up front
 /// would defeat the point of using fts() over FileManager's enumerator.
 public enum FTSWrapper {
-    public static func walk(root: String) -> AsyncStream<ScanItem> {
+    /// - Parameter onUnreadable: Called with the path of every entry the walk
+    ///   could not stat or read (FTS_ERR / FTS_NS / FTS_DNR). The stream itself
+    ///   still skips or yields those entries exactly as before; the callback is
+    ///   how a safety check (`FileIdentityValidator`) learns that part of a tree
+    ///   was not inspected, so it can fail closed. It runs on the walk's own
+    ///   task, before the stream finishes.
+    public static func walk(
+        root: String,
+        onUnreadable: (@Sendable (String) -> Void)? = nil
+    ) -> AsyncStream<ScanItem> {
         AsyncStream { continuation in
             let walkTask = Task.detached(priority: .utility) {
                 var pathArgv: [UnsafeMutablePointer<CChar>?] = [strdup(root), nil]
@@ -26,6 +35,12 @@ public enum FTSWrapper {
                 // for the rest of a potentially full-disk tree.
                 while !Task.isCancelled, let ent = cfts_read(fts) {
                     let info = Int32(cfts_entry_info(ent))
+
+                    if let onUnreadable,
+                       info == FTS_ERR || info == FTS_NS || info == FTS_DNR,
+                       let cPath = cfts_entry_path(ent) {
+                        onUnreadable(String(cString: cPath))
+                    }
 
                     // FTS_DC marks a symlink cycle back to an ancestor directory:
                     // skip it rather than yield/descend, which is what keeps this
