@@ -416,6 +416,141 @@ struct SpaceLensViewModelTests {
         #expect(!labels.contains("Nested"))
     }
 
+    // MARK: - Scan-id gate (#8) and delete-time identity (#1)
+
+    @Test("a cart chosen on an older map is refused: nothing moves, back to results with a notice")
+    func scanIDGateRefusesAStaleCart() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        select(viewModel, named: "big.dat")
+        select(viewModel, named: "Nested")
+        let cart = viewModel.cleanupItems
+        #expect(cart.count == 2)
+        viewModel.beginCleanupReview()
+        #expect(viewModel.phase == .review)
+
+        // The map changes under the cart (the seam a partial rescan will use).
+        viewModel.noteMapChanged()
+
+        let accepted = await viewModel.clean(checkedIDs: Set(cart.map(\.path)))
+
+        #expect(!accepted)
+        #expect(viewModel.phase == .results)
+        #expect(viewModel.notice == "The map changed — choose items again.")
+        #expect(viewModel.cleanupItems.isEmpty)
+        #expect(viewModel.lastFailedItems.isEmpty)
+        for item in cart {
+            #expect(fileManager.fileExists(atPath: item.path), "\(item.path) must not have moved")
+        }
+    }
+
+    @Test("a cart chosen on the current map proceeds")
+    func scanIDGateLetsAMatchingCartThrough() async throws {
+        let (viewModel, root) = try await scanTree()
+        let trashedName = "big.dat"
+        defer {
+            if let trash = try? fileManager.url(for: .trashDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: false) {
+                try? fileManager.removeItem(at: trash.appendingPathComponent(trashedName))
+            }
+            try? fileManager.removeItem(at: root)
+        }
+
+        select(viewModel, named: trashedName)
+        let cart = viewModel.cleanupItems
+
+        let accepted = await viewModel.clean(checkedIDs: Set(cart.map(\.path)))
+
+        #expect(accepted)
+        #expect(viewModel.notice == nil)
+        guard case .done(_, let movedCount, let failedCount) = viewModel.phase else {
+            Issue.record("phase should be .done, got \(viewModel.phase)")
+            return
+        }
+        #expect(movedCount == 1)
+        #expect(failedCount == 0)
+    }
+
+    @Test("choosing again after the map changed starts a fresh cart on the new map")
+    func staleCartIsDroppedOnTheNextSelection() async throws {
+        let (viewModel, root) = try await scanTree()
+        let trashedName = "big.dat"
+        defer {
+            if let trash = try? fileManager.url(for: .trashDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: false) {
+                try? fileManager.removeItem(at: trash.appendingPathComponent(trashedName))
+            }
+            try? fileManager.removeItem(at: root)
+        }
+
+        select(viewModel, named: "Nested")
+        viewModel.noteMapChanged()
+        select(viewModel, named: trashedName)
+
+        // The pre-change selection is gone, not re-stamped onto the new map.
+        let paths = viewModel.cleanupItems.map { ($0.path as NSString).lastPathComponent }
+        #expect(paths == [trashedName])
+
+        let accepted = await viewModel.clean(checkedIDs: Set(viewModel.cleanupItems.map(\.path)))
+        #expect(accepted)
+        #expect(fileManager.fileExists(atPath: (standardPath(root) as NSString).appendingPathComponent("Nested")))
+    }
+
+    @Test("identity fields survive into the cart while the cell's aggregate size is kept")
+    func identityFieldsSurviveScanItemForDisplayCell() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        select(viewModel, named: "big.dat")
+        select(viewModel, named: "Nested")
+        let cart = viewModel.cleanupItems
+        let big = try #require(cart.first { $0.path.hasSuffix("big.dat") })
+        let nested = try #require(cart.first { $0.path.hasSuffix("Nested") })
+        let nestedCell = try #require(cell(viewModel, named: "Nested"))
+
+        for item in [big, nested] {
+            var info = stat()
+            #expect(lstat(item.path, &info) == 0)
+            #expect(item.deviceID != nil)
+            #expect(item.inode == UInt64(info.st_ino))
+            #expect(item.linkCount == UInt32(info.st_nlink))  // a folder's nlink is ≥ 2
+            #expect(item.isDataless == false)
+            #expect(item.mtimeNanoseconds ==
+                    Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec))
+        }
+        #expect(big.kind == .file)
+        #expect(nested.kind == .directory)
+        // The folder shows its tree total (30 000), not the FTS entry's own size.
+        #expect(nested.size == nestedCell.size)
+        #expect(nested.size == 30_000)
+    }
+
+    @Test("a file rewritten after it was selected is refused at clean time and stays put")
+    func fileRewrittenAfterSelectionIsRefused() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        select(viewModel, named: "big.dat")
+        let cart = viewModel.cleanupItems
+        let big = try #require(cart.first)
+
+        // A different file now sits at the same path (atomic replace → new inode).
+        try Data(repeating: 0x62, count: 100_000).write(to: URL(fileURLWithPath: big.path), options: .atomic)
+
+        let accepted = await viewModel.clean(checkedIDs: Set(cart.map(\.path)))
+
+        #expect(accepted)
+        guard case .done(_, let movedCount, let failedCount) = viewModel.phase else {
+            Issue.record("phase should be .done, got \(viewModel.phase)")
+            return
+        }
+        #expect(movedCount == 0)
+        #expect(failedCount == 1)
+        #expect(viewModel.lastFailedItems.first?.reason == FileIdentityValidator.changedReason)
+        #expect(fileManager.fileExists(atPath: big.path))
+    }
+
     @Test("a moved item fails honestly: counted, surfaced, never a success")
     func failedMovesAreCountedAndSurfaced() async throws {
         let (viewModel, root) = try await scanTree()

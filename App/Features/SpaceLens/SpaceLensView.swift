@@ -183,6 +183,12 @@ private struct SpaceLensScreen: View {
     private var resultsContent: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
+                if let notice = viewModel.notice {
+                    BannerView(kind: .warn, title: notice)
+                        .padding(.horizontal, Theme.Spacing.s5)
+                        .padding(.top, Theme.Spacing.s2)
+                        .accessibilityIdentifier("spacelens-notice")
+                }
                 breadcrumbBar
                 GeometryReader { geo in
                     let items = viewModel.layoutRects(in: CGRect(origin: .zero, size: geo.size))
