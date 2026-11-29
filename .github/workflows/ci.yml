@@ -6,28 +6,66 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-and-test:
-    # xcode-27 = GitHub-hosted arm64 runner image with Xcode 27 (public
-    # preview). The project is arm64-only (project.yml EXCLUDED_ARCHS).
+    name: Build (Dev + MAS + Release) and tests
+    # xcode-27 is the GA label for the Xcode 27 runner image (macOS 27,
+    # arm64) — actions/runner-images #15397 / github.blog 2026-10-15. The
+    # codebase needs the Xcode 27 SDK; Xcode 26.x (macos-26) crashes
+    # swift-frontend IRGen on ConfirmSheet.swift — proven pre-existing by
+    # bisect PR #28.
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
-      - name: Check out
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install build dependencies (xcodegen, yara, openssl@4)
-        # openssl@4 is linked statically with yara (Packages/CleanCore/Package.swift):
-        # yara 4.6.0's bottle is built against it. Installing it explicitly guards
-        # against runner images that ship a stale keg.
-        run: brew install xcodegen yara openssl@4
+      - name: Verify toolchain
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "xcodebuild -version:"
+          xcodebuild -version
+          swift --version
 
-      # The repo's own merge gate: xcodegen, Debug + Release build, a
-      # headless smoke launch of every shipped binary (dyld must load every
-      # linked library), CleanCore's Swift Testing suite and the app unit
-      # tests. Unsigned: ad-hoc signing only, no secrets, no notarization.
-      - name: Gate (build + smoke launch + tests)
+      # The yara stack is vendored in Packages/CleanCore/Vendor, so the build
+      # is hermetic — xcodegen is the only Homebrew dependency.
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build Mac App Store scheme (SOSMacMAS)
+        run: |
+          xcodebuild build -jobs 2 \
+            -project SOSMac.xcodeproj -scheme SOSMacMAS \
+            -configuration Debug -destination 'platform=macOS' \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
+            SWIFT_ENABLE_BATCH_MODE=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -quiet
+
+      - name: Verify MAS app-sandbox entitlement
+        run: |
+          APP="$(xcodebuild -project SOSMac.xcodeproj -scheme SOSMacMAS \
+            -configuration Debug -destination 'platform=macOS' \
+            -showBuildSettings 2>/dev/null \
+            | awk '/ BUILT_PRODUCTS_DIR =/{sub(/^ +BUILT_PRODUCTS_DIR = /,"");print}' | tail -1)/SOSMacMAS.app"
+          echo "Checking entitlements on $APP"
+          codesign -d --entitlements - "$APP" 2>&1 | tee /tmp/mas-entitlements.txt
+          grep -q "com.apple.security.app-sandbox" /tmp/mas-entitlements.txt
+          echo "app-sandbox entitlement present: OK"
+
+      # The repo's own merge gate (PR #26): xcodegen, Dev Debug + Release
+      # builds, a headless smoke launch of every shipped binary (dyld must
+      # load every linked library), CleanCore's Swift Testing suite and the
+      # app unit tests. Unsigned: ad-hoc signing only, no secrets, no
+      # notarization.
+      - name: Gate (Dev + Release build, smoke launch, tests)
         run: Scripts/verify-gate.sh CODE_SIGN_IDENTITY=-
+
+      # Note: SOSMacMASTests (StoreKit/SKTestSession) runs locally against
+      # StoreKit/SOSMacPro.storekit — see docs/mas/paywall.md for why it is
+      # not part of CI.

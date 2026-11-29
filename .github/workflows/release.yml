@@ -25,11 +25,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install build dependencies (xcodegen, yara, openssl@4)
-        # openssl@4 is linked statically with yara (Packages/CleanCore/Package.swift):
-        # yara 4.6.0's bottle is built against it. Installing it explicitly guards
-        # against runner images that ship a stale keg.
-        run: brew install xcodegen yara openssl@4
+      - name: Install build dependencies (xcodegen)
+        # The yara stack is vendored in Packages/CleanCore/Vendor, so the
+        # build is hermetic — xcodegen is the only Homebrew dependency.
+        run: brew install xcodegen
 
       # Manual temp keychain (same recipe as the app's own CodeEdit-style
       # references): create, unlock, import the Developer ID p12, set the

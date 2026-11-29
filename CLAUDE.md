@@ -30,10 +30,10 @@ Open in Xcode (after `xcodegen generate`):
 open SOSMac.xcodeproj
 ```
 
-`libyara` (Protection module's pattern-matching engine) must be installed to build: `brew install yara`.
-The build statically links yara together with its Homebrew static dependencies
-(`openssl@4`, `libmagic`, `jansson` — installed automatically by `brew install yara`),
-so shipped binaries never load Homebrew dylibs at launch; step 4 of
+The YARA stack (Protection module's pattern-matching engine) is vendored in
+`Packages/CleanCore/Vendor/` — yara, openssl, libmagic and jansson static
+archives, so the build is hermetic and no Homebrew packages are needed.
+Shipped binaries never load Homebrew dylibs at launch; step 4 of
 `Scripts/verify-gate.sh` smoke-launches every shipped executable to verify exactly that.
 
 ## Architecture
