@@ -57,13 +57,30 @@ public enum FTSWrapper {
                         ? Date(timeIntervalSince1970: TimeInterval(mtimeSeconds))
                         : nil
 
+                    // Stat identity for delete-time revalidation and size
+                    // accuracy (Track A/B). ino == 0 never occurs for a
+                    // successfully statted entry (FTS_NS is skipped above),
+                    // so it is treated as "no stat data" and the identity
+                    // fields stay nil — callers must not claim identity they
+                    // don't have.
+                    let statInode = UInt64(cfts_entry_ino(ent))
+                    let hasStat = statInode != 0
+                    let mtimeNs = Int64(cfts_entry_mtime_ns(ent))
+
                     continuation.yield(
                         ScanItem(
                             path: path,
                             size: size,
                             kind: kind,
                             lastAccessed: lastAccessed,
-                            lastModified: lastModified
+                            lastModified: lastModified,
+                            deviceID: hasStat ? UInt64(cfts_entry_dev(ent)) : nil,
+                            inode: hasStat ? statInode : nil,
+                            linkCount: hasStat ? UInt32(cfts_entry_nlink(ent)) : nil,
+                            isDataless: hasStat
+                                ? (cfts_entry_flags(ent) & UInt32(bitPattern: SF_DATALESS)) != 0
+                                : false,
+                            mtimeNanoseconds: hasStat && mtimeNs > 0 ? mtimeNs : nil
                         )
                     )
                 }
