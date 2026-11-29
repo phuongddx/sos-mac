@@ -115,13 +115,29 @@ final class SpaceLensViewModel {
     private(set) var scanFoundItems = false
     /// Real per-item moving progress (N5, §6.5); `nil` outside `cleaning`.
     private(set) var cleaningProgress: CleaningProgress?
+    /// A one-line notice for the results screen (shown as a banner), e.g. the scan-id
+    /// gate's "The map changed — choose items again." `nil` when there is nothing to say.
+    private(set) var notice: String?
+
+    /// Identifies the scan the map currently shows; replaced at the end of every
+    /// successful `performScan` and by `noteMapChanged()`. The cart belongs to exactly
+    /// one scan (`cartScanID`), and `clean(checkedIDs:)` refuses a cart from another.
+    private(set) var currentScanID = UUID()
+    /// The scan the cart's items were chosen on; `nil` while the cart is empty.
+    private var cartScanID: UUID?
+
+    /// The gate's user-facing copy.
+    static let mapChangedNotice = "The map changed — choose items again."
 
     private var tree: ArenaTree?
     private var flatItems: [ScanItem] = []
     /// Top-most paths already moved to the Trash this session. The tree is immutable
     /// here (CleanCore/TreemapKit are read-only), so every level rebuild filters it.
     private var removedRoots: [String] = []
-    private var lastModifiedByPath: [String: Date] = [:]
+    /// The scanned entry per path, with its stat identity — what `scanItem(for:)` carries
+    /// into the cart so delete-time revalidation has something to compare. First entry
+    /// per path wins.
+    private var scannedItemsByPath: [String: ScanItem] = [:]
     private var currentRootIndex: Int32 = 0
     private var breadcrumb: [Int32] = []
     private var scanTask: Task<Void, Never>?
@@ -373,11 +389,26 @@ final class SpaceLensViewModel {
               case .eligible = cleanupPolicy.eligibility(for: item, scanRootPath: rootPath)
         else { return }
 
+        notice = nil
+        // A cart belongs to one scan: items chosen on an older map are dropped rather
+        // than quietly re-stamped as belonging to this one.
+        if cartScanID != currentScanID {
+            selectedItemsByPath = [:]
+            cartScanID = nil
+        }
         if selectedItemsByPath[item.path] == nil {
+            if selectedItemsByPath.isEmpty { cartScanID = currentScanID }
             selectedItemsByPath[item.path] = item
         } else {
             selectedItemsByPath[item.path] = nil
+            if selectedItemsByPath.isEmpty { cartScanID = nil }
         }
+    }
+
+    /// The map no longer matches what the cart was chosen on (e.g. a partial rescan):
+    /// gives it a new scan id, so `clean(checkedIDs:)` refuses any older cart.
+    func noteMapChanged() {
+        currentScanID = UUID()
     }
 
     // MARK: - Empty and Done copy (D5 / D6 — honest in every state)
@@ -416,6 +447,7 @@ final class SpaceLensViewModel {
 
     func beginCleanupReview() {
         guard phase == .results, !cleanupItems.isEmpty else { return }
+        notice = nil
         phase = .review
     }
 
@@ -460,6 +492,15 @@ final class SpaceLensViewModel {
     @discardableResult
     func clean(checkedIDs: Set<String>) async -> Bool {
         guard !isCleaning else { return false }
+        // Scan-id gate: a cart chosen on another scan's map is never moved. Back to the
+        // map with the cart cleared and a notice — the user chooses again.
+        if !selectedItemsByPath.isEmpty, cartScanID != currentScanID {
+            selectedItemsByPath = [:]
+            cartScanID = nil
+            notice = Self.mapChangedNotice
+            if phase == .review { phase = .results }
+            return false
+        }
         let cartPaths = Set(cleanupItems.map(\.path))
         let toClean = cleanupItems.filter { checkedIDs.contains($0.path) && cartPaths.contains($0.path) }
         guard !toClean.isEmpty else { return false }
@@ -476,6 +517,7 @@ final class SpaceLensViewModel {
 
         let succeededPaths = Set(result.succeeded.map(\.path))
         selectedItemsByPath = selectedItemsByPath.filter { !succeededPaths.contains($0.key) }
+        if selectedItemsByPath.isEmpty { cartScanID = nil }
         applyRemovals(succeededPaths)
         cleaningProgress = nil
         lastFailedItems = result.failed
@@ -564,7 +606,7 @@ final class SpaceLensViewModel {
                         rect: .zero,
                         isDirectory: node.kind == .directory,
                         descendantCount: node.kind == .directory ? tree.descendantCount(of: index) : 0,
-                        lastModified: lastModifiedByPath[path])
+                        lastModified: scannedItemsByPath[path]?.lastModified)
                     return (path, item)
                 }
                 // Paths moved this session are gone from the map (Back to Map stays true).
@@ -606,7 +648,7 @@ final class SpaceLensViewModel {
         removedRoots.append(contentsOf: paths.map { ($0 as NSString).standardizingPath })
         flatItems.removeAll { isRemoved($0.path) }
         categoryTotals = Self.categoryTotals(from: flatItems)
-        lastModifiedByPath = lastModifiedByPath.filter { !isRemoved($0.key) }
+        scannedItemsByPath = scannedItemsByPath.filter { !isRemoved($0.key) }
         if let selected = selectedItem, let path = selected.path, isRemoved(path) {
             self.selectedItem = nil
         }
@@ -640,12 +682,14 @@ final class SpaceLensViewModel {
         tree = nil
         flatItems = []
         removedRoots = []
-        lastModifiedByPath = [:]
+        scannedItemsByPath = [:]
         categoryTotals = []
         currentRootIndex = 0
         breadcrumb = []
         selectedItem = nil
         selectedItemsByPath = [:]
+        cartScanID = nil
+        notice = nil
         layoutCacheKey = nil
         layoutCacheResult = []
         lastFailedItems = []
@@ -679,31 +723,51 @@ final class SpaceLensViewModel {
         flatItems = result.items
         scanFoundItems = !result.items.isEmpty
         removedRoots = []
-        var modifiedDates: [String: Date] = [:]
-        for item in result.items {
-            if let modified = item.lastModified, modifiedDates[item.path] == nil {
-                modifiedDates[item.path] = modified
-            }
-        }
-        lastModifiedByPath = modifiedDates
+        scannedItemsByPath = Self.index(result.items)
         currentRootIndex = 0
         breadcrumb = [0]
         categoryTotals = Self.categoryTotals(from: result.items)
         selectedItem = nil
         selectedItemsByPath = [:]
+        cartScanID = nil
+        notice = nil
         layoutCacheKey = nil
+        // The map is complete: this is the scan every cart built on it belongs to.
+        currentScanID = UUID()
         // An empty folder lands here too: `lifecycle` maps zero items to `empty` (F3).
         phase = .results
     }
 
     private func scanItem(for displayItem: DisplayItem) -> ScanItem? {
         guard let path = displayItem.path, !displayItem.isSmallerBucket, !displayItem.isCategory else { return nil }
+        // The display cell only knows path/size/kind/date. The stat identity the scan
+        // captured (dev/ino/mtime…) lives on the scanned entry — carry it over, or the
+        // delete-time revalidation (`FileIdentityValidator`) would have nothing to
+        // compare. The cell's `size` stays: a folder shows its tree total, not the
+        // FTS entry's own size.
+        let scanned = scannedItemsByPath[path]
         return ScanItem(
             path: path,
             size: displayItem.size,
-            kind: displayItem.isDirectory ? .directory : .file,
-            lastModified: displayItem.lastModified
+            kind: scanned?.kind ?? (displayItem.isDirectory ? .directory : .file),
+            lastAccessed: scanned?.lastAccessed,
+            lastModified: displayItem.lastModified ?? scanned?.lastModified,
+            deviceID: scanned?.deviceID,
+            inode: scanned?.inode,
+            linkCount: scanned?.linkCount,
+            isDataless: scanned?.isDataless ?? false,
+            mtimeNanoseconds: scanned?.mtimeNanoseconds
         )
+    }
+
+    /// First scanned entry per path.
+    private static func index(_ items: [ScanItem]) -> [String: ScanItem] {
+        var byPath: [String: ScanItem] = [:]
+        byPath.reserveCapacity(items.count)
+        for item in items where byPath[item.path] == nil {
+            byPath[item.path] = item
+        }
+        return byPath
     }
 
     private func resolvedPath(of index: Int32, in tree: ArenaTree) -> String {
@@ -837,6 +901,7 @@ extension SpaceLensViewModel {
 
         self.tree = tree
         flatItems = items
+        scannedItemsByPath = Self.index(items)
         scanFoundItems = !items.isEmpty
         currentRootIndex = rootIndex
         breadcrumb = [rootIndex]
@@ -862,6 +927,7 @@ extension SpaceLensViewModel {
                 path: node.path,
                 size: node.bytes,
                 kind: node.isDirectory ? .directory : .file)
+            cartScanID = currentScanID
         }
     }
 }
