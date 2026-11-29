@@ -97,12 +97,23 @@ Two export paths, same `SOSMacMAS` scheme:
 - **Local — `Scripts/ExportOptions-MAS.plist`** (`signingStyle=automatic`)
   stays for Xcode-based local exports.
 
-Secrets (environment `mas-release`, set with `gh secret set --env
-mas-release`, values via stdin): `MAS_CERTIFICATE_APPLE_DISTRIBUTION` +
-`MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD` (p12, base64 + password),
-`MAS_CERTIFICATE_MAC_INSTALLER` + `MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD`
-(p12, base64 + password), `MAS_PROVISIONING_PROFILE` (profile, base64) and
-`MAS_KEYCHAIN_PASSWORD` (temp keychain). No ASC API key belongs here.
+Secrets (environment `mas-release`):
+`MAS_CERTIFICATE_APPLE_DISTRIBUTION` + `MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD`
+(p12, base64 + password), `MAS_CERTIFICATE_MAC_INSTALLER` +
+`MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD` (p12, base64 + password),
+`MAS_PROVISIONING_PROFILE` (profile, base64) and `MAS_KEYCHAIN_PASSWORD`
+(temp keychain). No ASC API key belongs here.
+
+`Scripts/mas-secrets.sh [profile.mobileprovision]` sets all of them in one
+run. The login-keychain export of the Apple Distribution identity triggers
+keychain access prompts only Phương may approve, so the script must be run
+interactively by Phương (an agent never clicks that dialog). Because
+`security export` cannot select a single identity, the script exports all
+identities into a temporary p12, extracts only the 18/06/2027 Apple
+Distribution identity (serial 1149A6CA…), builds the Mac Installer p12
+from the CSR files in `../certs/mac-installer/`, pipes the values into
+`gh secret set`, and deletes every temporary file. The extraction logic
+(cert picked by serial, key matched by public-key fingerprint) is tested.
 
 `MenuBarHelperMAS` embeds with `ditto` and `SKIP_INSTALL=YES` (same fix as
 the Developer ID helper) so the archive stays single-product and
