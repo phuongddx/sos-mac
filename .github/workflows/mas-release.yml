@@ -81,13 +81,17 @@ jobs:
             | base64 --decode -o "$PROFILE_DIR/SOSMacMAS.mobileprovision"
           # Fail closed: the profile must decrypt and its Name must match
           # the one referenced by Scripts/ExportOptions-MAS-CI.plist.
-          PROFILE_NAME="$(security cms -D -i "$PROFILE_DIR/SOSMacMAS.mobileprovision" \
-            | sed -n 's/.*<key>Name<\/key>\s*<string>\(.*\)<\/string>.*/\1/p' | head -1)"
+          # Parse the decoded plist with PlistBuddy, never line-based sed/grep:
+          # `security cms -D` puts <key> and <string> on separate lines.
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$PROFILE_DIR/SOSMacMAS.mobileprovision" > "$PROFILE_PLIST"
+          PB=/usr/libexec/PlistBuddy
+          PROFILE_NAME="$("$PB" -c 'Print :Name' "$PROFILE_PLIST")"
           echo "Installed profile: $PROFILE_NAME"
           [[ "$PROFILE_NAME" == "SOSMac MAS" ]] || {
             echo "Profile name mismatch — ExportOptions-MAS-CI.plist expects 'SOSMac MAS'"; exit 1; }
-          security cms -D -i "$PROFILE_DIR/SOSMacMAS.mobileprovision" \
-            | grep -A1 -E '<key>ExpirationDate</key>|<key>application-identifier</key>'
+          echo "ExpirationDate: $("$PB" -c 'Print :ExpirationDate' "$PROFILE_PLIST")"
+          echo "application-identifier: $("$PB" -c 'Print :Entitlements:com.apple.application-identifier' "$PROFILE_PLIST")"
 
       - name: Generate Xcode project
         run: xcodegen generate
