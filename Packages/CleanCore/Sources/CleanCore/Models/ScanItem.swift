@@ -26,6 +26,33 @@ public struct ScanItem: Sendable, Codable, Identifiable, Hashable {
     /// (root-owned paths) — lets the UI disable selection until that lands.
     public let requiresPrivilegedHelper: Bool
 
+    /// st_dev — the device the file's inode lives on. Together with `inode`
+    /// this is the stable identity used to revalidate an item right before
+    /// it moves to the Trash (a path can be replaced by a different file;
+    /// dev+ino cannot). `nil` for scanners that don't capture stat identity.
+    public let deviceID: UInt64?
+
+    /// st_ino — see `deviceID`. Zero is never a real inode on APFS/HFS+,
+    /// so the FTS wrapper maps it to `nil` ("no stat data").
+    public let inode: UInt64?
+
+    /// st_nlink — how many hard links share this inode. >1 marks a
+    /// hard-linked file: size aggregation must count the inode's blocks
+    /// only once per scan (Track B), and reviewers can show the link count.
+    public let linkCount: UInt32?
+
+    /// True when st_flags has SF_DATALESS — an iCloud/evict-style
+    /// placeholder whose contents are not on this volume. These items are
+    /// mapped but never cleanable (fail-closed: a trashed placeholder is
+    /// not recoverable from the Trash).
+    public let isDataless: Bool
+
+    /// st_mtimespec (seconds + nanoseconds) as nanoseconds since epoch —
+    /// the exact-resolution counterpart of `lastModified` for identity
+    /// comparison. `Date` keeps sub-second precision but round-trips
+    /// through Double; this field is lossless.
+    public let mtimeNanoseconds: Int64?
+
     public init(
         path: String,
         size: Int64,
@@ -34,7 +61,12 @@ public struct ScanItem: Sendable, Codable, Identifiable, Hashable {
         lastModified: Date? = nil,
         severity: Severity = .safe,
         sourceLabel: String? = nil,
-        requiresPrivilegedHelper: Bool = false
+        requiresPrivilegedHelper: Bool = false,
+        deviceID: UInt64? = nil,
+        inode: UInt64? = nil,
+        linkCount: UInt32? = nil,
+        isDataless: Bool = false,
+        mtimeNanoseconds: Int64? = nil
     ) {
         self.id = path
         self.path = path
@@ -45,6 +77,11 @@ public struct ScanItem: Sendable, Codable, Identifiable, Hashable {
         self.severity = severity
         self.sourceLabel = sourceLabel
         self.requiresPrivilegedHelper = requiresPrivilegedHelper
+        self.deviceID = deviceID
+        self.inode = inode
+        self.linkCount = linkCount
+        self.isDataless = isDataless
+        self.mtimeNanoseconds = mtimeNanoseconds
     }
 }
 
