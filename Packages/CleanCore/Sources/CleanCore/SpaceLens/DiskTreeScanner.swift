@@ -10,13 +10,6 @@ public struct DiskTreeScanner: Scanner {
     /// synthetic stream for cases a temp dir can't produce (SF_DATALESS).
     private let walk: @Sendable (String) -> AsyncStream<ScanItem>
 
-    /// Identity of a hard-linked inode — the same inode number on two
-    /// devices is two different files.
-    private struct FileIdentity: Hashable {
-        let deviceID: UInt64
-        let inode: UInt64
-    }
-
     public init(rootPath: String) {
         self.init(rootPath: rootPath, walk: { FTSWrapper.walk(root: $0) })
     }
@@ -40,24 +33,14 @@ public struct DiskTreeScanner: Scanner {
     /// disks, iCloud placeholder files, large `~/Library` trees), and
     /// without live feedback a slow-but-working scan is indistinguishable
     /// from a hung one in the UI.
-    public func buildTree(onProgress: (@Sendable (ScanProgress) -> Void)? = nil) async -> (tree: ArenaTree, items: [ScanItem]) {
-        var arena = ArenaTree()
-        var indexByPath: [String: Int32] = [:]
+    ///
+    /// The tree itself is built by `SpaceLensTreeBuilder` — the one shared
+    /// construction path — so a partial-rescan rebuild through the same
+    /// builder is pixel-identical in shape to what this full scan produced.
+    public func buildTree(onProgress: (@Sendable (ScanProgress) -> Void)? = nil) async -> (
+        tree: ArenaTree, items: [ScanItem], directoryIndexByPath: [String: Int32]
+    ) {
         var items: [ScanItem] = []
-
-        let rootComponent = (rootPath as NSString).lastPathComponent
-        let rootIndex = arena.addNode(
-            pathComponent: rootComponent.isEmpty ? rootPath : rootComponent,
-            size: 0,
-            kind: .directory,
-            parentIndex: ArenaTree.Node.noIndex
-        )
-        indexByPath[rootPath] = rootIndex
-        // Regular files whose inode was already counted in this scan. The
-        // first link keeps its allocated size; later links add 0 to the tree
-        // (the flat `items` list still reports every link) so the map's
-        // total matches `du` instead of multiplying hard-linked data.
-        var seenFiles = Set<FileIdentity>()
 
         for await item in walk(rootPath) {
             // AsyncStream's `for await` doesn't stop on its own just because
@@ -67,31 +50,10 @@ public struct DiskTreeScanner: Scanner {
             // cancelled Space Lens scan on a slow/spinning drive would keep
             // walking the full tree in the background regardless.
             if Task.isCancelled { break }
+            // The walk yields the root entry itself; the tree builder makes
+            // its own root node from `rootPath`, so the flat list keeps only
+            // the entries *under* the root.
             guard item.path != rootPath else { continue }
-
-            let parentPath = (item.path as NSString).deletingLastPathComponent
-            guard let parentIndex = indexByPath[parentPath] else { continue }
-
-            let component = (item.path as NSString).lastPathComponent
-            // Directories start at 0 and get their real total from
-            // recomputeDirectorySizes() below; files carry their true size.
-            var size: Int64 = item.kind == .directory ? 0 : item.size
-            if item.kind == .file, let deviceID = item.deviceID, let inode = item.inode {
-                if !seenFiles.insert(FileIdentity(deviceID: deviceID, inode: inode)).inserted {
-                    size = 0
-                }
-            }
-            let nodeIndex = arena.addNode(
-                pathComponent: component,
-                size: size,
-                kind: item.kind,
-                parentIndex: parentIndex,
-                isDataless: item.isDataless
-            )
-
-            if item.kind == .directory {
-                indexByPath[item.path] = nodeIndex
-            }
             items.append(item)
 
             if let onProgress, items.count % 2000 == 0 {
@@ -99,7 +61,7 @@ public struct DiskTreeScanner: Scanner {
             }
         }
 
-        arena.recomputeDirectorySizes()
-        return (arena, items)
+        let built = SpaceLensTreeBuilder().build(rootPath: rootPath, items: items)
+        return (built.tree, items, built.directoryIndexByPath)
     }
 }

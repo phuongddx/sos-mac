@@ -838,4 +838,142 @@ struct SpaceLensViewModelTests {
         #expect(viewModel.startScan())
         #expect(await waitForResults(viewModel))
     }
+
+    // MARK: - Live updates (full #7: FSEvents → partial rescan)
+
+    @Test("a live update adds new files to the map and re-baselines staleness")
+    func liveUpdateAddsNewFilesAndClearsStaleness() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+        let before = viewModel.scannedItemCount
+        #expect(!viewModel.isMapStale)
+
+        try Data(repeating: 0x62, count: 40_000)
+            .write(to: root.appendingPathComponent("live-new.dat"))
+        // The lightweight badge would flag this (the root changed); the live
+        // update incorporates the change instead.
+        viewModel.handleLiveEvents(["\(standardPath(root))/live-new.dat"])
+
+        let applied = await wait(until: before + 1) { viewModel.scannedItemCount }
+        #expect(applied)
+        #expect(cells(viewModel).contains { $0.label == "live-new.dat" })
+        // The map is current again: the badge baseline was re-captured.
+        #expect(!viewModel.isMapStale)
+    }
+
+    @Test("a live update refuses a cart chosen on the older map")
+    func liveUpdateRefusesACartFromTheOlderMap() async throws {
+        let (viewModel, root) = try await scanTree()
+        let trashedName = "big.dat"
+        defer {
+            if let trash = try? fileManager.url(for: .trashDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: false) {
+                try? fileManager.removeItem(at: trash.appendingPathComponent(trashedName))
+            }
+            try? fileManager.removeItem(at: root)
+        }
+
+        select(viewModel, named: trashedName)
+        let cart = viewModel.cleanupItems
+        #expect(!cart.isEmpty)
+
+        try Data(repeating: 0x62, count: 40_000)
+            .write(to: root.appendingPathComponent("live-new.dat"))
+        viewModel.handleLiveEvents(["\(standardPath(root))/live-new.dat"])
+        _ = await wait(until: SpaceLensViewModel.mapChangedNotice) { viewModel.notice ?? "" }
+
+        // The scan-id gate refuses the pre-update cart; nothing moves.
+        let accepted = await viewModel.clean(checkedIDs: Set(cart.map(\.path)))
+        #expect(!accepted)
+        #expect(viewModel.notice == SpaceLensViewModel.mapChangedNotice)
+        for item in cart {
+            #expect(fileManager.fileExists(atPath: item.path), "\(item.path) must not have moved")
+        }
+    }
+
+    @Test("a live update drops a deleted subtree and remaps the breadcrumb")
+    func liveUpdateRemovesDeletedSubtreeAndRemapsBreadcrumb() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        // Drill into Nested, then delete it behind the map's back.
+        guard let nestedCell = cell(viewModel, named: "Nested") else {
+            Issue.record("no Nested cell")
+            return
+        }
+        viewModel.drillIn(on: nestedCell)
+        #expect(viewModel.breadcrumbLabels == [viewModel.rootName, "Nested"])
+        let before = viewModel.scannedItemCount
+
+        try fileManager.removeItem(at: root.appendingPathComponent("Nested"))
+        viewModel.handleLiveEvents(["\(standardPath(root))/Nested"])
+
+        let applied = await wait(until: before - 3) { viewModel.scannedItemCount }
+        #expect(applied)
+        // The level the user was browsing is gone: the trail falls back to
+        // the deepest surviving ancestor (the scan root).
+        #expect(viewModel.breadcrumbLabels == [viewModel.rootName])
+        #expect(!cells(viewModel).contains { $0.label == "Nested" })
+    }
+
+    @Test("events during review wait and flush when the map returns")
+    func liveUpdateWaitsDuringReviewAndFlushesOnDismiss() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+        select(viewModel, named: "big.dat")
+        viewModel.beginCleanupReview()
+        #expect(viewModel.phase == .review)
+        let before = viewModel.scannedItemCount
+
+        try Data(repeating: 0x62, count: 40_000)
+            .write(to: root.appendingPathComponent("during-review.dat"))
+        viewModel.handleLiveEvents(["\(standardPath(root))/during-review.dat"])
+        try await Task.sleep(for: .milliseconds(150))
+        // Staged, not applied: the review screen keeps its numbers.
+        #expect(viewModel.scannedItemCount == before)
+
+        viewModel.cancelCleanupReview()
+        #expect(viewModel.phase == .results)
+        let applied = await wait(until: before + 1) { viewModel.scannedItemCount }
+        #expect(applied)
+        #expect(cells(viewModel).contains { $0.label == "during-review.dat" })
+    }
+
+    @Test("the watcher only starts for roots the app allows")
+    func watcherFollowsTheWatchGate() async throws {
+        let root = try makeTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        let gated = SpaceLensViewModel(rootPath: root.path, canWatchRoot: { _ in true })
+        gated.startScan()
+        guard await waitForResults(gated) else {
+            Issue.record("gated scan did not reach .results")
+            return
+        }
+        #expect(gated.isWatchingLiveChanges)
+
+        let ungated = makeViewModel(root: root)
+        ungated.startScan()
+        guard await waitForResults(ungated) else {
+            Issue.record("ungated scan did not reach .results")
+            return
+        }
+        #expect(!ungated.isWatchingLiveChanges)
+    }
+
+    @Test("events from a watcher a newer scan replaced are dropped")
+    func staleWatcherEventsAreDropped() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+        let before = viewModel.scannedItemCount
+
+        // A batch carrying an old watcher generation never touches the map.
+        viewModel.handleLiveEvents(
+            ["\(standardPath(root))/stale.dat"],
+            forGeneration: UUID()
+        )
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(viewModel.scannedItemCount == before)
+        #expect(!cells(viewModel).contains { $0.label == "stale.dat" })
+    }
 }

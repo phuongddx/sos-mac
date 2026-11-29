@@ -93,12 +93,17 @@ final class ModuleStore {
         #if MAS_BUILD
         // Restore the last user-chosen folder (bookmark) so the start screen
         // offers it again; fall back to the container home, which the Home
-        // row's grant gate replaces with the real home once granted.
+        // row's grant gate replaces with the real home once granted. Live
+        // updates (FSEvents) only watch a bookmark-held root: the sandbox
+        // delivers no events for anything else.
         let module = SpaceLensViewModel(
             rootPath: masAccess.restoreSpaceLensFolder() ?? NSHomeDirectory(),
-            persistSelection: { [masAccess] url in masAccess.storeSpaceLensFolder(url) })
+            persistSelection: { [masAccess] url in masAccess.storeSpaceLensFolder(url) },
+            canWatchRoot: { [masAccess] path in masAccess.canWatchSpaceLensRoot(path) })
         #else
-        let module = SpaceLensViewModel()
+        // Dev builds are unsandboxed: every root (home, chosen folder,
+        // external volume) can be watched.
+        let module = SpaceLensViewModel(canWatchRoot: { _ in true })
         #endif
         _spaceLens = module
         return module

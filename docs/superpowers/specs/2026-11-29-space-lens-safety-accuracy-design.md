@@ -13,8 +13,13 @@ extension method.
 
 ## Non-goals
 
-- No FSEvents live streaming or partial rescan (P2 #7 full variant) — deferred until
-  after Track B lands; Track C ships only the lightweight "map is stale" badge.
+- No FSEvents live streaming or partial rescan (P2 #7 full variant) in this batch —
+  it was deferred until after Track B lands; Track C ships only the lightweight
+  "map is stale" badge. **Follow-up:** the deferral condition was met (Track B
+  merged as #33), and the full variant landed afterwards as PR E
+  (`feat/space-lens-fsevents`) — see the plan's "PR E" section: FSEvents watcher →
+  coalescer → partial FTS_XDEV rescans → shared tree-builder rebuild, with the
+  scan-id gate and per-item revalidation unchanged.
 - No parallel scan (#9) implementation until Track D's profile numbers show the
   single-stream FTS walk is the actual bottleneck.
 - No purgeable-space node, no typed exclusion reasons in the cart beyond the strings
