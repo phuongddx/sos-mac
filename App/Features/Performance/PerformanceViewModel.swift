@@ -200,8 +200,13 @@ final class PerformanceViewModel {
                     // The embedded helper app (see project.yml's post-build script). Until
                     // helper auto-launch ships (needs release-style signing), this is the one
                     // real way to see the widget — the same affordance the old screen had.
+                    #if MAS_BUILD
+                    let helperName = "MenuBarHelperMAS.app"
+                    #else
+                    let helperName = "MenuBarHelper.app"
+                    #endif
                     let helperURL = Bundle.main.bundleURL
-                        .appendingPathComponent("Contents/Library/LoginItems/MenuBarHelper.app")
+                        .appendingPathComponent("Contents/Library/LoginItems/\(helperName)")
                     guard FileManager.default.fileExists(atPath: helperURL.path) else {
                         throw PrivilegedHelperError.operationFailed("Menu bar widget not found in this build.")
                     }

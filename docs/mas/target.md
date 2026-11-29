@@ -82,9 +82,48 @@ licenses. YARA rules ship in the bundle as before.
 
 ## Export
 
-`Scripts/ExportOptions-MAS.plist` (`method=app-store-connect`,
-`signingStyle=automatic`). Do not upload from CI; export locally and submit
-through Transporter/App Store Connect after Phương configures signing.
+Two export paths, same `SOSMacMAS` scheme:
+
+- **CI — `.github/workflows/mas-release.yml`** (tag `v*` push and
+  `workflow_dispatch`): manual signing with the `mas-release` GitHub
+  environment. It imports the Apple Distribution and Mac Installer p12s
+  into a temporary keychain, installs the **"SOSMac MAS"** provisioning
+  profile, archives `SOSMacMAS` (Release; `CURRENT_PROJECT_VERSION` = commit
+  count) and exports the `.pkg` with `Scripts/ExportOptions-MAS-CI.plist`
+  (`signingStyle=manual`, profile "SOSMac MAS"). The plist pins both
+  manual-signing identities: `signingCertificate` = Apple Distribution
+  (the app) and `installerSigningCertificate` = "3rd Party Mac Developer
+  Installer: Doan Duy Phuong (K2TYLYAWMK)" (the `.pkg`, via productbuild).
+  The installer key is required — without it the app-store-connect engine
+  tries to code-sign the app itself with the Mac Installer identity, which
+  cannot sign code, and profile qualification fails. The workflow uploads
+  `.pkg` + dSYMs as GitHub artifacts and stops there — it never uploads to
+  App Store Connect and holds no ASC API key; Store Ops downloads the
+  artifact and uploads with `asc` from the trusted machine.
+- **Local — `Scripts/ExportOptions-MAS.plist`** (`signingStyle=automatic`)
+  stays for Xcode-based local exports.
+
+Secrets (environment `mas-release`):
+`MAS_CERTIFICATE_APPLE_DISTRIBUTION` + `MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD`
+(p12, base64 + password), `MAS_CERTIFICATE_MAC_INSTALLER` +
+`MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD` (p12, base64 + password),
+`MAS_PROVISIONING_PROFILE` (profile, base64) and `MAS_KEYCHAIN_PASSWORD`
+(temp keychain). No ASC API key belongs here.
+
+`Scripts/mas-secrets.sh [profile.mobileprovision]` sets all of them in one
+run. The login-keychain export of the Apple Distribution identity triggers
+keychain access prompts only Phương may approve, so the script must be run
+interactively by Phương (an agent never clicks that dialog). Because
+`security export` cannot select a single identity, the script exports all
+identities into a temporary p12, extracts only the 18/06/2027 Apple
+Distribution identity (serial 1149A6CA…), builds the Mac Installer p12
+from the CSR files in `../certs/mac-installer/`, pipes the values into
+`gh secret set`, and deletes every temporary file. The extraction logic
+(cert picked by serial, key matched by public-key fingerprint) is tested.
+
+`MenuBarHelperMAS` embeds with `ditto` and `SKIP_INSTALL=YES` (same fix as
+the Developer ID helper) so the archive stays single-product and
+`-exportArchive` accepts it.
 
 ## What Phương must do on App Store Connect / Apple Developer
 

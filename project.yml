@@ -44,7 +44,11 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — XcodeGen would otherwise also copy the helper app
+      # into Contents/Resources (a second bundle with the same bundle id);
+      # the post-build script below embeds the one copy, in LoginItems.
       - target: MenuBarHelper
+        embed: false
       - target: PrivilegedHelper
     postbuildScripts:
       - name: Embed Menu Bar Helper
@@ -110,6 +114,13 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: App/Support/MenuBarHelperMAS.entitlements
+        # Same rationale as MenuBarHelper in the Developer ID build:
+        # MenuBarHelperMAS ships embedded inside SOSMacMAS.app, never
+        # installed standalone — without SKIP_INSTALL the helper also lands
+        # in the xcarchive's Products/Applications, turning the archive
+        # multi-product and -exportArchive rejects every distribution
+        # method ("expected one {}").
+        SKIP_INSTALL: YES
     dependencies:
       - package: CleanCore
         product: CleanCore
@@ -152,7 +163,10 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — see SOSMac: only the LoginItems copy below ships;
+      # two bundles with one bundle id fail App Store validation.
       - target: MenuBarHelperMAS
+        embed: false
     postbuildScripts:
       - name: Embed Menu Bar Helper (MAS)
         script: |
@@ -160,7 +174,10 @@ targets:
           DEST="${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems"
           mkdir -p "$DEST"
           rm -rf "$DEST/MenuBarHelperMAS.app"
-          cp -R "${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app" "$DEST/MenuBarHelperMAS.app"
+          # ditto (not cp -R): with SKIP_INSTALL=YES the built product is a
+          # relative symlink into UninstalledProducts — ditto copies the real
+          # bundle, cp -R would copy the symlink itself.
+          ditto "${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app" "$DEST/MenuBarHelperMAS.app"
 
   # StoreKit 2 tests run in the MAS app host so the real provider
   # (MAS_BUILD) is what's under test; see StoreKitProTests.swift.

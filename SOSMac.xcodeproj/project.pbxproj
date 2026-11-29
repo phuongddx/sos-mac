@@ -28,7 +28,6 @@
 		1123997D4303789AE96C159D /* VolumeStorageInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60925814F21D41B971FD4766 /* VolumeStorageInfo.swift */; };
 		115DEEC366ABAA885A4693F4 /* CloudCleanupViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40B2A8CBECAEB07E567C015B /* CloudCleanupViewModelTests.swift */; };
 		11780417E3408025D9DAEDE1 /* DashboardViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBDF7ED9E3327A8E38C4110 /* DashboardViewModelTests.swift */; };
-		119ABFBC2B48E424ABAE34FF /* MenuBarHelper.app in Resources */ = {isa = PBXBuildFile; fileRef = C43826BD2FA6A0D54664D89D /* MenuBarHelper.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		124886BF5DF012D79DC1F2DE /* DoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA392DDD5F3B0F081667B3F /* DoneView.swift */; };
 		12A18A19EEF8BE2ED712F44D /* QuarantineRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5325AAC4BF630C9A4707EB99 /* QuarantineRecord.swift */; };
 		15E04AC47087D5EE0266CF32 /* ProgressiveCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0EF1DBAA9A5560ACF98A63C /* ProgressiveCleaner.swift */; };
@@ -150,7 +149,6 @@
 		A1CC8677CF00D715F72651BB /* ProtectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80C73390FD3C0119541F076 /* ProtectionViewModel.swift */; };
 		A2C855318FD8F769E29F44B8 /* QuarantineRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5325AAC4BF630C9A4707EB99 /* QuarantineRecord.swift */; };
 		A412362109AD8013DD2034A8 /* SmartCareReviewBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7945E248A4E3A0459F1AE7D7 /* SmartCareReviewBuilder.swift */; };
-		A5B7A84F1715A3A67CABBC43 /* MenuBarHelperMAS.app in Resources */ = {isa = PBXBuildFile; fileRef = EA065DE45CD10A608B191C25 /* MenuBarHelperMAS.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A78AA183FA0C7CEFF95C00F2 /* ReviewDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DDC358DCDA218387296058 /* ReviewDetailView.swift */; };
 		A7A098CF2E0178C14495AB61 /* ConfirmSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D6532E86C417CF0E2E16125 /* ConfirmSheetTests.swift */; };
 		AA2817FF9998CAB23B773CBE /* ConfirmItemList.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6A59A503F6AE960C6CD51B4 /* ConfirmItemList.swift */; };
@@ -1041,7 +1039,6 @@
 			files = (
 				EB92BC2935C2C878D16A34D0 /* Assets.xcassets in Resources */,
 				576FDBBB76738B610156C854 /* PrivacyInfo.xcprivacy in Resources */,
-				A5B7A84F1715A3A67CABBC43 /* MenuBarHelperMAS.app in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1058,7 +1055,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				9C256ECFD03A15A92272C000 /* Assets.xcassets in Resources */,
-				119ABFBC2B48E424ABAE34FF /* MenuBarHelper.app in Resources */,
 				3E60D9BD9B7CB5E0B6D9A6F9 /* PrivilegedHelper in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1100,7 +1096,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nDEST=\"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems\"\nmkdir -p \"$DEST\"\nrm -rf \"$DEST/MenuBarHelperMAS.app\"\ncp -R \"${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app\" \"$DEST/MenuBarHelperMAS.app\"\n";
+			shellScript = "set -e\nDEST=\"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Library/LoginItems\"\nmkdir -p \"$DEST\"\nrm -rf \"$DEST/MenuBarHelperMAS.app\"\n# ditto (not cp -R): with SKIP_INSTALL=YES the built product is a\n# relative symlink into UninstalledProducts — ditto copies the real\n# bundle, cp -R would copy the symlink itself.\nditto \"${BUILT_PRODUCTS_DIR}/MenuBarHelperMAS.app\" \"$DEST/MenuBarHelperMAS.app\"\n";
 		};
 		CEA77A50A807EDC359AE63E6 /* Embed Privileged Helper */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1780,6 +1776,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 			};
@@ -1832,6 +1829,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 			};
