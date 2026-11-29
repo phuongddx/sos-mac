@@ -130,6 +130,13 @@ final class SpaceLensViewModel {
 
     /// The gate's user-facing copy.
     static let mapChangedNotice = "The map changed — choose items again."
+    /// The scan root's mtime (ns) captured when the scan completed (spec §Track C);
+    /// `nil` when it could not be read, and staleness then never claims stale.
+    private var scannedAtRootMtimeNs: Int64?
+    /// The root folder changed after the scan — the map's numbers may be out of date.
+    /// Informational only (the lightweight #7): the badge never blocks a clean, and
+    /// the per-item safety path never depends on it.
+    private(set) var isMapStale = false
 
     private var tree: ArenaTree?
     private var flatItems: [ScanItem] = []
@@ -146,6 +153,7 @@ final class SpaceLensViewModel {
     private let cleaner = DefaultCleaner()
     private let progressiveCleaner = ProgressiveCleaner()
     private let cleanupPolicy = SpaceLensCleanupPolicy()
+    private let stalenessChecker = ScanStalenessChecker()
     private var selectedItemsByPath: [String: ScanItem] = [:]
     private var categoryTotals: [(FileCategory, Int64)] = []
 
@@ -447,9 +455,18 @@ final class SpaceLensViewModel {
 
     // MARK: - Review and confirmation (S1: nothing moves without one)
 
+    /// Re-checks the root's mtime against the value captured at scan completion
+    /// (spec §Track C). Called on entering `.review` and when the confirm sheet is
+    /// built — the two moments the cart's numbers are about to be acted on. An
+    /// unknown (nil capture, failed lstat) leaves the flag at "not known stale".
+    private func refreshMapStaleness() {
+        isMapStale = stalenessChecker.isStale(rootPath: rootPath, scannedAtRootMtimeNs: scannedAtRootMtimeNs)
+    }
+
     func beginCleanupReview() {
         guard phase == .results, !cleanupItems.isEmpty else { return }
         notice = nil
+        refreshMapStaleness()
         phase = .review
     }
 
@@ -462,6 +479,7 @@ final class SpaceLensViewModel {
     /// cart's own numbers, computed once here. The checkboxes live in `ConfirmSheet`'s
     /// cleanup-list variant; what the user leaves checked is what moves.
     func cleanupConfirmation() -> ConfirmSheet.Model {
+        refreshMapStaleness()
         let items = cleanupItems
         return ConfirmSheet.Model(
             variant: .cleanupList,
@@ -697,6 +715,8 @@ final class SpaceLensViewModel {
         layoutCacheResult = []
         lastFailedItems = []
         scanFoundItems = false
+        scannedAtRootMtimeNs = nil
+        isMapStale = false
         cleaningProgress = nil
         progressTracker.reset()
         phase = .idle
@@ -737,6 +757,10 @@ final class SpaceLensViewModel {
         layoutCacheKey = nil
         // The map is complete: this is the scan every cart built on it belongs to.
         currentScanID = UUID()
+        // Track C: capture the root's mtime now that the walk is done, so later
+        // changes to the root folder itself are detectable by the staleness check.
+        scannedAtRootMtimeNs = stalenessChecker.currentRootMtimeNs(rootPath: rootPath)
+        isMapStale = false
         // An empty folder lands here too: `lifecycle` maps zero items to `empty` (F3).
         phase = .results
     }

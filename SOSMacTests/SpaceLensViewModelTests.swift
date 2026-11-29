@@ -381,6 +381,68 @@ struct SpaceLensViewModelTests {
         #expect(viewModel.phase == .results)
     }
 
+    // MARK: - Staleness (Track C: the badge is honesty about numbers, never a gate)
+
+    @Test("a root changed after the scan flags the map stale and still cleans")
+    func staleAfterRootChangeStillCleans() async throws {
+        let (viewModel, root) = try await scanTree()
+
+        select(viewModel, named: "big.dat")
+        let cart = viewModel.cleanupItems
+        #expect(cart.count == 1)
+
+        // The tree changes after the scan: a file added to the root folder bumps its
+        // mtime past the value captured when the scan completed.
+        try Data(repeating: 0x63, count: 16)
+            .write(to: root.appendingPathComponent("added-after-scan.dat"))
+
+        viewModel.beginCleanupReview()
+        #expect(viewModel.phase == .review)
+        #expect(viewModel.isMapStale)
+
+        // Re-checked when the confirmation is built — still stale.
+        #expect(viewModel.cleanupConfirmation().variant == .cleanupList)
+        #expect(viewModel.isMapStale)
+
+        let accepted = await viewModel.clean(checkedIDs: Set(cart.map(\.path)))
+        defer {
+            // Trash cleanup for the moved test files.
+            if let trash = try? fileManager.url(for: .trashDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: false) {
+                for item in cart {
+                    try? fileManager.removeItem(at: trash.appendingPathComponent(
+                        (item.path as NSString).lastPathComponent))
+                }
+            }
+            try? fileManager.removeItem(at: root)
+        }
+
+        // Informational only: the clean went through while stale, real figures on Done.
+        #expect(accepted)
+        guard case .done(let movedBytes, let movedCount, let failedCount) = viewModel.phase else {
+            Issue.record("phase should be .done, got \(viewModel.phase)")
+            return
+        }
+        #expect(movedBytes == cart.reduce(0) { $0 + $1.size })
+        #expect(movedCount == 1)
+        #expect(failedCount == 0)
+    }
+
+    @Test("an untouched tree is never stale")
+    func untouchedTreeIsNeverStale() async throws {
+        let (viewModel, root) = try await scanTree()
+        defer { try? fileManager.removeItem(at: root) }
+
+        select(viewModel, named: "big.dat")
+        viewModel.beginCleanupReview()
+        #expect(viewModel.phase == .review)
+        #expect(!viewModel.isMapStale)
+
+        // Re-checked when the confirmation is built — still not stale.
+        #expect(viewModel.cleanupConfirmation().variant == .cleanupList)
+        #expect(!viewModel.isMapStale)
+    }
+
     // MARK: - Clean (the real, trash-routed path)
 
     @Test("a confirmed clean moves the checked items and reports real figures")
