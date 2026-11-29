@@ -44,7 +44,11 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — XcodeGen would otherwise also copy the helper app
+      # into Contents/Resources (a second bundle with the same bundle id);
+      # the post-build script below embeds the one copy, in LoginItems.
       - target: MenuBarHelper
+        embed: false
       - target: PrivilegedHelper
     postbuildScripts:
       - name: Embed Menu Bar Helper
@@ -159,7 +163,10 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — see SOSMac: only the LoginItems copy below ships;
+      # two bundles with one bundle id fail App Store validation.
       - target: MenuBarHelperMAS
+        embed: false
     postbuildScripts:
       - name: Embed Menu Bar Helper (MAS)
         script: |
