@@ -58,14 +58,25 @@ jobs:
             | base64 --decode -o "$RUNNER_TEMP/AppleDistribution.p12"
           echo -n "$MAS_CERTIFICATE_MAC_INSTALLER" \
             | base64 --decode -o "$RUNNER_TEMP/MacInstaller.p12"
+          # The default keychain settings auto-lock after 300 s of
+          # inactivity; a locked keychain makes codesign/productbuild wait
+          # for a password dialog no one can answer, so the job hangs
+          # instead of failing. Keep it unlocked for the whole job (6 h).
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          # Trust every signing tool the export runs: codesign re-signs the
+          # app, productbuild signs the .pkg with the Mac Installer key.
+          # Run 46276779429 hung 40+ min in -exportArchive with only
+          # codesign/security trusted (the same plist exports in seconds
+          # with a GUI-unlocked login keychain).
+          SIGNING_TOOLS=(-T /usr/bin/codesign -T /usr/bin/security
+            -T /usr/bin/productbuild -T /usr/bin/productsign -T /usr/bin/pkgbuild)
           security import "$RUNNER_TEMP/AppleDistribution.p12" -k "$KEYCHAIN" \
-            -P "$MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/security
+            -P "$MAS_CERTIFICATE_APPLE_DISTRIBUTION_PASSWORD" "${SIGNING_TOOLS[@]}"
           security import "$RUNNER_TEMP/MacInstaller.p12" -k "$KEYCHAIN" \
-            -P "$MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple: \
-            -s -k "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            -P "$MAS_CERTIFICATE_MAC_INSTALLER_PASSWORD" "${SIGNING_TOOLS[@]}"
+          rm -f "$RUNNER_TEMP/AppleDistribution.p12" "$RUNNER_TEMP/MacInstaller.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
           security default-keychain -s "$KEYCHAIN"
           security find-identity -v -p codesigning "$KEYCHAIN"
@@ -117,15 +128,37 @@ jobs:
       # (Apple Distribution) and the installer identity ("3rd Party Mac
       # Developer Installer") separately; export signs the .pkg with the
       # latter via productbuild.
+      #
+      # Preflight first: sign a throwaway .pkg with the installer identity
+      # under a 120 s alarm. If the keychain would prompt, this fails in two
+      # minutes with a clear message instead of hanging inside
+      # -exportArchive. The step timeout is the backstop.
       - name: Export Mac App Store .pkg
+        timeout-minutes: 15
+        env:
+          MAS_KEYCHAIN_PASSWORD: ${{ secrets.MAS_KEYCHAIN_PASSWORD }}
         run: |
           set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security unlock-keychain -p "$MAS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security show-keychain-info "$KEYCHAIN"
+          with_alarm() { perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$@"; }
+          PRE="$RUNNER_TEMP/preflight"
+          mkdir -p "$PRE/root"
+          echo preflight > "$PRE/root/preflight.txt"
+          with_alarm 120 /usr/bin/pkgbuild --root "$PRE/root" \
+            --identifier com.nextlabs.sosmac.preflight --version 1 \
+            --install-location /tmp "$PRE/component.pkg"
+          with_alarm 120 /usr/bin/productbuild \
+            --sign '3rd Party Mac Developer Installer: Doan Duy Phuong (K2TYLYAWMK)' \
+            --package "$PRE/component.pkg" "$PRE/signed.pkg" || {
+              echo "::error::productbuild could not sign non-interactively with the installer key (keychain prompt or missing identity)"; exit 1; }
+          pkgutil --check-signature "$PRE/signed.pkg" | head -3
           mkdir -p "$RUNNER_TEMP/export"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/SOSMacMAS.xcarchive" \
             -exportOptionsPlist Scripts/ExportOptions-MAS-CI.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -quiet
+            -exportPath "$RUNNER_TEMP/export"
           ls -la "$RUNNER_TEMP/export"
           PKG="$RUNNER_TEMP/export/SOSMacMAS.pkg"
           [[ -f "$PKG" ]] || { echo "export did not produce SOSMacMAS.pkg"; exit 1; }
@@ -163,6 +196,23 @@ jobs:
           name: SOSMacMAS-pkg
           path: ${{ runner.temp }}/export/*.pkg
           if-no-files-found: error
+      # Distribution logs explain a failed or timed-out export (signing
+      # identities by name, entitlements, productbuild output; no keys).
+      # xcodebuild writes them under $TMPDIR, outside runner.temp.
+      - name: Collect export distribution logs
+        if: failure() || cancelled()
+        run: |
+          mkdir -p "$RUNNER_TEMP/distlogs"
+          find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'SOSMacMAS_*.xcdistributionlogs' \
+            -exec cp -R {} "$RUNNER_TEMP/distlogs/" \; 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/distlogs"
+      - name: Upload export distribution logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOSMacMAS-xcdistributionlogs
+          path: ${{ runner.temp }}/distlogs
+          if-no-files-found: ignore
       - name: Upload dSYMs artifact
         uses: actions/upload-artifact@v4
         with:
