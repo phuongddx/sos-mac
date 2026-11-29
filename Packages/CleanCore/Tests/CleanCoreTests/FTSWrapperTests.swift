@@ -51,6 +51,39 @@ struct FTSWrapperTests {
 
         #expect(sizeFound == 4096)
     }
+
+    @Test func walkReportsAllocatedBlockQuantumForTinyFiles() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        let file = root.appendingPathComponent("tiny.bin")
+        try Data(repeating: 0x41, count: 100).write(to: file)
+
+        var st = stat()
+        #expect(lstat(file.path, &st) == 0)
+        let expectedAllocated = Int64(st.st_blocks) * 512
+
+        var sizeFound: Int64?
+        for await item in FTSWrapper.walk(root: root.path) where item.path == file.path {
+            sizeFound = item.size
+        }
+
+        // The walk reports allocated bytes (st_blocks * 512), not the
+        // 100-byte logical size. On APFS that is one 4096-byte block.
+        #expect(sizeFound == expectedAllocated)
+        #expect(try #require(sizeFound) >= 512)
+        #expect(try #require(sizeFound) > 100)
+        #expect(try #require(sizeFound) % 512 == 0)
+    }
+
+    @Test func walkOpensWithXdevSoMountsAreNotCrossed() {
+        let options = FTSWrapper.openOptions
+        #expect(options & FTS_XDEV != 0)
+        #expect(options & FTS_PHYSICAL != 0)
+        #expect(options & FTS_NOCHDIR != 0)
+    }
 }
 
 struct FTSWrapperStatIdentityTests {

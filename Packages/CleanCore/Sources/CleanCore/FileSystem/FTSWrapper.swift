@@ -6,6 +6,13 @@ import Foundation
 /// Space Lens, Duplicate Finder), so buffering the full result set up front
 /// would defeat the point of using fts() over FileManager's enumerator.
 public enum FTSWrapper {
+    /// The fts_open options every walk uses. `FTS_XDEV` keeps a scan of one
+    /// root on one device: a volume or disk image mounted inside the root is
+    /// reported as a plain mount-point entry and never descended into, which
+    /// stops double-counting through firmlinks and stalls on slow network
+    /// mounts. Exposed so tests can assert the flag without a real mount.
+    static let openOptions: Int32 = FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV
+
     /// - Parameter onUnreadable: Called with the path of every entry the walk
     ///   could not stat or read (FTS_ERR / FTS_NS / FTS_DNR). The stream itself
     ///   still skips or yields those entries exactly as before; the callback is
@@ -23,7 +30,7 @@ public enum FTSWrapper {
                     if let raw = pathArgv[0] { free(raw) }
                 }
 
-                guard let fts = cfts_open(&pathArgv, FTS_PHYSICAL | FTS_NOCHDIR) else {
+                guard let fts = cfts_open(&pathArgv, openOptions) else {
                     continuation.finish()
                     return
                 }
