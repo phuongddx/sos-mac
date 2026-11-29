@@ -109,8 +109,10 @@ jobs:
 
       # Manual signing (no API key, no -allowProvisioningUpdates): the
       # profile is installed above and referenced by
-      # Scripts/ExportOptions-MAS-CI.plist. Export signs the .pkg with the
-      # "3rd Party Mac Developer Installer" identity from the keychain.
+      # Scripts/ExportOptions-MAS-CI.plist, which pins the app identity
+      # (Apple Distribution) and the installer identity ("3rd Party Mac
+      # Developer Installer") separately; export signs the .pkg with the
+      # latter via productbuild.
       - name: Export Mac App Store .pkg
         run: |
           set -euo pipefail

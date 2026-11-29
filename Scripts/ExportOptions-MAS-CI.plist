@@ -6,8 +6,16 @@
 	     against the "SOSMac MAS" provisioning profile installed by the
 	     workflow. The app is signed with the Apple Distribution identity;
 	     the .pkg is signed with the "3rd Party Mac Developer Installer"
-	     identity from the same temporary keychain. The automatic variant
-	     (ExportOptions-MAS.plist) stays for local Xcode exports. -->
+	     identity from the same temporary keychain.
+
+	     installerSigningCertificate is required: without it the
+	     app-store-connect engine pairs the profile with the Mac Installer
+	     identity (it cannot sign code, and the profile does not contain
+	     it) instead of using that identity only for productbuild. The
+	     automatic selector "Mac Installer Distribution" does not match this
+	     certificate type, so the exact identity name is pinned. The
+	     automatic variant (ExportOptions-MAS.plist) stays for local Xcode
+	     exports. -->
 	<key>method</key>
 	<string>app-store-connect</string>
 	<key>destination</key>
@@ -18,6 +26,8 @@
 	<string>K2TYLYAWMK</string>
 	<key>signingCertificate</key>
 	<string>Apple Distribution</string>
+	<key>installerSigningCertificate</key>
+	<string>3rd Party Mac Developer Installer: Doan Duy Phuong (K2TYLYAWMK)</string>
 	<key>provisioningProfiles</key>
 	<dict>
 		<key>com.nextlabs.sosmac</key>

@@ -90,7 +90,13 @@ Two export paths, same `SOSMacMAS` scheme:
   into a temporary keychain, installs the **"SOSMac MAS"** provisioning
   profile, archives `SOSMacMAS` (Release; `CURRENT_PROJECT_VERSION` = commit
   count) and exports the `.pkg` with `Scripts/ExportOptions-MAS-CI.plist`
-  (`signingStyle=manual`, profile "SOSMac MAS"). The workflow uploads
+  (`signingStyle=manual`, profile "SOSMac MAS"). The plist pins both
+  manual-signing identities: `signingCertificate` = Apple Distribution
+  (the app) and `installerSigningCertificate` = "3rd Party Mac Developer
+  Installer: Doan Duy Phuong (K2TYLYAWMK)" (the `.pkg`, via productbuild).
+  The installer key is required — without it the app-store-connect engine
+  tries to code-sign the app itself with the Mac Installer identity, which
+  cannot sign code, and profile qualification fails. The workflow uploads
   `.pkg` + dSYMs as GitHub artifacts and stops there — it never uploads to
   App Store Connect and holds no ASC API key; Store Ops downloads the
   artifact and uploads with `asc` from the trusted machine.
