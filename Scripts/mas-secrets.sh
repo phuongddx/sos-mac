@@ -58,7 +58,12 @@ echo "== 2/4 Extract the Apple Distribution identity (expires 2027-06-18) =="
 # Split the multi-identity p12 into unencrypted PEM blocks (temp only),
 # pick the certificate by serial, and match the private key by public key.
 openssl pkcs12 -in "$WORK/all.p12" -passin "pass:$EXPORT_PASS" -nodes \
-  -out "$WORK/all.pem" 2>/dev/null
+  -out "$WORK/all.pem" 2>/dev/null \
+  || openssl pkcs12 -legacy -in "$WORK/all.p12" -passin "pass:$EXPORT_PASS" \
+    -nodes -out "$WORK/all.pem" 2>/dev/null
+# The fallback: `security export` encrypts its p12 with RC2-40-CBC, which
+# OpenSSL 3+ can only read through the legacy provider (-legacy). LibreSSL
+# has no -legacy flag, so try the plain read first.
 python3 - "$WORK/all.pem" "$WORK" "$DIST_SERIAL" <<'PY'
 import pathlib, re, subprocess, sys
 
