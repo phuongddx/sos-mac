@@ -548,7 +548,13 @@ final class JunkCleanerViewModel {
     }
 
     private func applyFixtureResults() {
+        #if MAS_BUILD
+        // The App Store build has no privileged helper and no root-owned rule
+        // (`JunkRule.sandboxAllowlist`), so its fixture has no System Caches items.
+        applyResults(UITestFixtures.junkRules.filter { !$0.requiresHelper }.flatMap(\.items))
+        #else
         applyResults(UITestFixtures.junkRules.flatMap(\.items))
+        #endif
     }
 
     /// The completed-scan state over a result set: the real pre-selection rule,

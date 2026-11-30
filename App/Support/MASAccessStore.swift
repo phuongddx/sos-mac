@@ -43,6 +43,17 @@ final class MASAccessStore {
 
     init(bookmarks: SecurityScopedBookmarkStore = SecurityScopedBookmarkStore()) {
         self.bookmarks = bookmarks
+        #if DEBUG
+        // Fixture launches (`SOSMAC_UITEST_FIXTURES=1`) show made-up data and never
+        // read the file system: present both grants as given, rooted at the
+        // fictional sample home, so captures neither show the real user's home
+        // path nor the one-time grant banner over fixture content.
+        if UITestHooks.current.fixtures {
+            homeRoot = UITestFixtures.home
+            applicationsRoot = "/Applications"
+            return
+        }
+        #endif
         restoreHeld(Self.homeKey)
         restoreHeld(Self.applicationsKey)
         restoreHeld(Self.spaceLensKey)

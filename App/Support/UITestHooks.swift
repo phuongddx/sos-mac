@@ -137,6 +137,15 @@ struct UITestWindowSizer: NSViewRepresentable {
                 var frame = window.frame
                 frame.origin.y += frame.height - size.height  // keep the top-left corner
                 frame.size = size
+                // Captures are taken at the window's display scale: move the window
+                // to the sharpest display (e.g. the built-in Retina panel when an
+                // external 1x monitor is the main screen) so PNGs are native 2x.
+                if let sharpest = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }),
+                   sharpest.backingScaleFactor > (window.screen?.backingScaleFactor ?? 0) {
+                    let visible = sharpest.visibleFrame
+                    frame.origin.x = visible.minX + max(0, (visible.width - size.width) / 2)
+                    frame.origin.y = visible.minY + max(0, (visible.height - size.height) / 2)
+                }
                 window.setFrame(frame, display: true, animate: false)
             }
         }
