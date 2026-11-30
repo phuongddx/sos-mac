@@ -23,9 +23,15 @@ final class StoreKitProProvider: ProLicenseProviding {
     private(set) var isPro = false
     private(set) var plans: [ProPlan] = []
     private(set) var lastError: String?
+    private(set) var isPurchasePending = false
 
     private var products: [Product] = []
     private var updatesTask: Task<Void, Never>?
+    private var changeHandler: (@MainActor () -> Void)?
+
+    func observeChanges(_ handler: @escaping @MainActor () -> Void) {
+        changeHandler = handler
+    }
 
     init() {
         updatesTask = Task { [weak self] in
@@ -48,6 +54,7 @@ final class StoreKitProProvider: ProLicenseProviding {
 
     func purchase(_ plan: ProPlan) async {
         lastError = nil
+        isPurchasePending = false
         guard let product = products.first(where: { $0.id == plan.id }) else {
             lastError = "This plan isn't available in the store right now."
             return
@@ -63,7 +70,11 @@ final class StoreKitProProvider: ProLicenseProviding {
                     // Fail closed: an unverified transaction never unlocks.
                     lastError = "The purchase couldn't be verified."
                 }
-            case .userCancelled, .pending:
+            case .pending:
+                // Ask to Buy / SCA: the approved transaction arrives later
+                // through Transaction.updates (handled below).
+                isPurchasePending = true
+            case .userCancelled:
                 break
             @unknown default:
                 break
@@ -128,9 +139,14 @@ final class StoreKitProProvider: ProLicenseProviding {
     }
 
     private func handle(_ update: VerificationResult<Transaction>) async {
-        guard case .verified(let transaction) = update else { return }
-        await transaction.finish()
+        // Only verified transactions are finished; entitlements are re-read
+        // either way (currentEntitlements itself skips unverified ones).
+        if case .verified(let transaction) = update {
+            await transaction.finish()
+        }
         await reloadEntitlements()
+        if isPro { isPurchasePending = false }
+        changeHandler?()
     }
 }
 #endif
