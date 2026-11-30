@@ -43,6 +43,21 @@ struct SpaceLensCleanupPolicyTests {
         }
     }
 
+    @Test func rejectsDatalessCloudOnlyItemsWithDownloadFirstReason() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Writable and inside the root — only the dataless flag should block it.
+        let file = root.appendingPathComponent("cloud-only.pdf")
+        try Data(repeating: 0, count: 10).write(to: file)
+
+        let item = ScanItem(path: file.path, size: 0, kind: .file, isDataless: true)
+
+        #expect(
+            SpaceLensCleanupPolicy().eligibility(for: item, scanRootPath: root.path)
+                == .ineligible(reason: "This item is cloud-only — download it before moving it to the Trash.")
+        )
+    }
+
     @Test func removesSelectedDescendantWhenDirectoryIsAlsoSelected() {
         let root = "/Users/ana/Downloads"
         let folder = ScanItem(path: "\(root)/project", size: 50, kind: .directory)

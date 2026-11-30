@@ -46,12 +46,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nextlabs.sosmac
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
+        # bundle and executable name.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
@@ -60,7 +63,11 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — XcodeGen would otherwise also copy the helper app
+      # into Contents/Resources (a second bundle with the same bundle id);
+      # the post-build script below embeds the one copy, in LoginItems.
       - target: MenuBarHelper
+        embed: false
       - target: PrivilegedHelper
     postbuildScripts:
       - name: Embed Menu Bar Helper
@@ -93,7 +100,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nextlabs.sosmac.menubarhelper
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
@@ -122,11 +129,15 @@ targets:
       - path: MenuBarHelper
       - path: App/DesignSystem/Theme.swift
       - path: App/DesignSystem/AuroraSurface.swift
+      # The App Store helper ships its own privacy manifest (the DMG helper
+      # stays byte-identical).
+      - path: App/Resources/MenuBarHelperMAS/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: MenuBarHelperMAS
         PRODUCT_BUNDLE_IDENTIFIER: com.nextlabs.sosmac.menubarhelper
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
@@ -136,10 +147,12 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: App/Support/MenuBarHelperMAS.entitlements
-        # Same rationale as MenuBarHelper: MenuBarHelperMAS ships embedded
-        # inside SOSMacMAS.app, so it must not be an installable product —
-        # otherwise the MAS archive is multi-product and -exportArchive
-        # rejects the app-store-connect method.
+        # Same rationale as MenuBarHelper in the Developer ID build:
+        # MenuBarHelperMAS ships embedded inside SOSMacMAS.app, never
+        # installed standalone — without SKIP_INSTALL the helper also lands
+        # in the xcarchive's Products/Applications, turning the archive
+        # multi-product and -exportArchive rejects every distribution
+        # method ("expected one {}").
         SKIP_INSTALL: YES
     dependencies:
       - package: CleanCore
@@ -161,12 +174,15 @@ targets:
       base:
         PRODUCT_NAME: SOSMacMAS
         PRODUCT_BUNDLE_IDENTIFIER: com.nextlabs.sosmac
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
+        # bundle and executable name.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -183,7 +199,10 @@ targets:
         product: CleanCore
       - package: TreemapKit
         product: TreemapKit
+      # embed: false — see SOSMac: only the LoginItems copy below ships;
+      # two bundles with one bundle id fail App Store validation.
       - target: MenuBarHelperMAS
+        embed: false
     postbuildScripts:
       - name: Embed Menu Bar Helper (MAS)
         script: |
@@ -260,7 +279,7 @@ targets:
       base:
         PRODUCT_NAME: com.nextlabs.sosmac.privilegedhelper
         PRODUCT_BUNDLE_IDENTIFIER: com.nextlabs.sosmac.privilegedhelper
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete

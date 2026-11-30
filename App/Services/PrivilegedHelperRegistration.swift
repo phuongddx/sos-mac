@@ -1,3 +1,5 @@
+// Developer ID (DMG) build only: the App Store build has no privileged helper.
+#if !MAS_BUILD
 import Foundation
 import ServiceManagement
 import CryptoKit
@@ -230,3 +232,4 @@ final class PrivilegedHelperRegistration {
         return true
     }
 }
+#endif

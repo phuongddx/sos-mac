@@ -155,11 +155,13 @@ struct RootView: View {
             // it only when they differ (see `PrivilegedHelperRegistration`).
             // `recordSuccessfulRegistration` in Performance keeps the manual
             // register path in sync.
+            #if !MAS_BUILD
             if PrivilegedHelperRegistration.shouldRunAtLaunch {
                 _ = await PrivilegedHelperRegistration(
                     seams: .live(client: PrivilegedHelperClient())
                 ).ensureCurrentHelperRegistered()
             }
+            #endif
         }
     }
 

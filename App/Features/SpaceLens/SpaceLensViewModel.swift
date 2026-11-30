@@ -31,6 +31,13 @@ import TreemapKit
 /// Safety: nothing is pre-selected (§5.5); the cart only ever holds policy-eligible,
 /// non-protected paths; every removal goes through `ProgressiveCleaner` → the one
 /// `Cleaner.clean(_:)` extension method, per item, behind the cleanup-list confirmation.
+///
+/// Live updates (the full #7 variant, after Track B): once a scan completes, an
+/// FSEvents watcher coalesces changes under the root and a partial rescan refreshes
+/// only the affected subtrees. Each applied update assigns a new scan id, so the
+/// existing scan-id gate refuses any cart chosen on the pre-update map; per-item
+/// fingerprint revalidation inside `Cleaner.clean` is untouched. In the MAS sandbox
+/// the watcher only runs for a root whose security-scoped bookmark is held.
 @MainActor
 @Observable
 final class SpaceLensViewModel {
@@ -79,6 +86,8 @@ final class SpaceLensViewModel {
         let isDirectory: Bool
         let descendantCount: Int
         let lastModified: Date?
+        /// SF_DATALESS placeholder — shown with a "Cloud-only" badge, never cleanable.
+        var isDataless: Bool = false
         /// Position in the level's size-descending order — the treemap1…8 ramp index
         /// (spec §5.5). By Type cells carry their `FileCategory` order instead, so a
         /// type keeps one colour across scans and the legend matches the map.
@@ -115,19 +124,74 @@ final class SpaceLensViewModel {
     private(set) var scanFoundItems = false
     /// Real per-item moving progress (N5, §6.5); `nil` outside `cleaning`.
     private(set) var cleaningProgress: CleaningProgress?
+    /// A one-line notice for the results screen (shown as a banner), e.g. the scan-id
+    /// gate's "The map changed — choose items again." `nil` when there is nothing to say.
+    private(set) var notice: String?
+
+    /// Identifies the scan the map currently shows; replaced at the end of every
+    /// successful `performScan` and by `noteMapChanged()`. The cart belongs to exactly
+    /// one scan (`cartScanID`), and `clean(checkedIDs:)` refuses a cart from another.
+    private(set) var currentScanID = UUID()
+    /// The scan the cart's items were chosen on; `nil` while the cart is empty.
+    private var cartScanID: UUID?
+
+    /// The gate's user-facing copy.
+    static let mapChangedNotice = "The map changed — choose items again."
+    /// The scan root's mtime (ns) captured when the scan completed (spec §Track C);
+    /// `nil` when it could not be read, and staleness then never claims stale.
+    private var scannedAtRootMtimeNs: Int64?
+    /// The root folder changed after the scan — the map's numbers may be out of date.
+    /// Informational only (the lightweight #7): the badge never blocks a clean, and
+    /// the per-item safety path never depends on it. After a live update the map is
+    /// current again, so the baseline is re-captured and the badge clears.
+    private(set) var isMapStale = false
+
+    // MARK: - Live-update state (full #7: FSEvents → partial rescan)
+
+    /// Directory path → node index for the current tree (root at 0). The live
+    /// update uses it to coalesce events to known subtrees and to remap the
+    /// breadcrumb after a rebuild.
+    private var directoryIndexByPath: [String: Int32] = [:]
+    /// The scan root's `st_dev`, captured when the scan completed — the device
+    /// boundary every partial rescan must stay inside. `nil` = unknown → live
+    /// updates fail closed (no update at all).
+    private var liveUpdateRootDeviceID: UInt64?
+    /// The FSEvents watcher for the current root; `nil` while unwatched.
+    private var eventWatcher: SpaceLensEventWatcher?
+    /// Events that arrived while the map could not be updated (review/clean/done);
+    /// flushed the moment the results screen is shown again.
+    private var pendingLiveUpdatePaths: Set<String> = []
+    /// The in-flight partial rescan (one at a time; later events queue in `pending`).
+    private var liveUpdateTask: Task<Void, Never>?
+    private let liveUpdater = SpaceLensLiveUpdater()
+    /// Identifies the watcher generation. A stale watcher's in-flight batch
+    /// (delivered after a new scan reset the map) is dropped instead of being
+    /// applied to the new map. Live updates themselves do NOT bump it — only
+    /// scan lifecycle changes do.
+    private var liveWatcherGeneration = UUID()
+    /// Whether the current root may be watched. Opt-in: the app layer passes the
+    /// gate — Dev builds watch every root, the MAS build only a path whose
+    /// security-scoped bookmark is held (in the sandbox, anything else would
+    /// silently deliver no events). The default is off so the map falls back to
+    /// the staleness badge unless watching was explicitly enabled.
+    private let canWatchRoot: @MainActor (String) -> Bool
 
     private var tree: ArenaTree?
     private var flatItems: [ScanItem] = []
     /// Top-most paths already moved to the Trash this session. The tree is immutable
     /// here (CleanCore/TreemapKit are read-only), so every level rebuild filters it.
     private var removedRoots: [String] = []
-    private var lastModifiedByPath: [String: Date] = [:]
+    /// The scanned entry per path, with its stat identity — what `scanItem(for:)` carries
+    /// into the cart so delete-time revalidation has something to compare. First entry
+    /// per path wins.
+    private var scannedItemsByPath: [String: ScanItem] = [:]
     private var currentRootIndex: Int32 = 0
     private var breadcrumb: [Int32] = []
     private var scanTask: Task<Void, Never>?
     private let cleaner = DefaultCleaner()
     private let progressiveCleaner = ProgressiveCleaner()
     private let cleanupPolicy = SpaceLensCleanupPolicy()
+    private let stalenessChecker = ScanStalenessChecker()
     private var selectedItemsByPath: [String: ScanItem] = [:]
     private var categoryTotals: [(FileCategory, Int64)] = []
 
@@ -149,9 +213,11 @@ final class SpaceLensViewModel {
     private let persistSelection: (@MainActor (URL) -> Void)?
 
     init(rootPath: String = NSHomeDirectory(),
-         persistSelection: (@MainActor (URL) -> Void)? = nil) {
+         persistSelection: (@MainActor (URL) -> Void)? = nil,
+         canWatchRoot: @escaping @MainActor (String) -> Bool = { _ in false }) {
         self.rootPath = (rootPath as NSString).standardizingPath
         self.persistSelection = persistSelection
+        self.canWatchRoot = canWatchRoot
     }
 
     // MARK: - Lifecycle mapping (pattern step 3)
@@ -176,6 +242,11 @@ final class SpaceLensViewModel {
         if case .cleaning = phase { return true }
         return false
     }
+
+    /// Whether live updates currently watch the map's root. Internal so tests and
+    /// the sandbox gate can observe it; `false` never changes any other behavior —
+    /// the map just falls back to the staleness badge.
+    var isWatchingLiveChanges: Bool { eventWatcher != nil }
 
     // MARK: - Derived state (real values only)
 
@@ -373,11 +444,26 @@ final class SpaceLensViewModel {
               case .eligible = cleanupPolicy.eligibility(for: item, scanRootPath: rootPath)
         else { return }
 
+        notice = nil
+        // A cart belongs to one scan: items chosen on an older map are dropped rather
+        // than quietly re-stamped as belonging to this one.
+        if cartScanID != currentScanID {
+            selectedItemsByPath = [:]
+            cartScanID = nil
+        }
         if selectedItemsByPath[item.path] == nil {
+            if selectedItemsByPath.isEmpty { cartScanID = currentScanID }
             selectedItemsByPath[item.path] = item
         } else {
             selectedItemsByPath[item.path] = nil
+            if selectedItemsByPath.isEmpty { cartScanID = nil }
         }
+    }
+
+    /// The map no longer matches what the cart was chosen on (e.g. a partial rescan):
+    /// gives it a new scan id, so `clean(checkedIDs:)` refuses any older cart.
+    func noteMapChanged() {
+        currentScanID = UUID()
     }
 
     // MARK: - Empty and Done copy (D5 / D6 — honest in every state)
@@ -414,20 +500,32 @@ final class SpaceLensViewModel {
 
     // MARK: - Review and confirmation (S1: nothing moves without one)
 
+    /// Re-checks the root's mtime against the value captured at scan completion
+    /// (spec §Track C). Called on entering `.review` and when the confirm sheet is
+    /// built — the two moments the cart's numbers are about to be acted on. An
+    /// unknown (nil capture, failed lstat) leaves the flag at "not known stale".
+    private func refreshMapStaleness() {
+        isMapStale = stalenessChecker.isStale(rootPath: rootPath, scannedAtRootMtimeNs: scannedAtRootMtimeNs)
+    }
+
     func beginCleanupReview() {
         guard phase == .results, !cleanupItems.isEmpty else { return }
+        notice = nil
+        refreshMapStaleness()
         phase = .review
     }
 
     func cancelCleanupReview() {
         guard phase == .review else { return }
         phase = .results
+        applyLiveUpdatesIfPossible()
     }
 
     /// The cleanup-list confirmation (§4.8, CF-3): the title's count and size are the
     /// cart's own numbers, computed once here. The checkboxes live in `ConfirmSheet`'s
     /// cleanup-list variant; what the user leaves checked is what moves.
     func cleanupConfirmation() -> ConfirmSheet.Model {
+        refreshMapStaleness()
         let items = cleanupItems
         return ConfirmSheet.Model(
             variant: .cleanupList,
@@ -460,6 +558,15 @@ final class SpaceLensViewModel {
     @discardableResult
     func clean(checkedIDs: Set<String>) async -> Bool {
         guard !isCleaning else { return false }
+        // Scan-id gate: a cart chosen on another scan's map is never moved. Back to the
+        // map with the cart cleared and a notice — the user chooses again.
+        if !selectedItemsByPath.isEmpty, cartScanID != currentScanID {
+            selectedItemsByPath = [:]
+            cartScanID = nil
+            notice = Self.mapChangedNotice
+            if phase == .review { phase = .results }
+            return false
+        }
         let cartPaths = Set(cleanupItems.map(\.path))
         let toClean = cleanupItems.filter { checkedIDs.contains($0.path) && cartPaths.contains($0.path) }
         guard !toClean.isEmpty else { return false }
@@ -476,6 +583,7 @@ final class SpaceLensViewModel {
 
         let succeededPaths = Set(result.succeeded.map(\.path))
         selectedItemsByPath = selectedItemsByPath.filter { !succeededPaths.contains($0.key) }
+        if selectedItemsByPath.isEmpty { cartScanID = nil }
         applyRemovals(succeededPaths)
         cleaningProgress = nil
         lastFailedItems = result.failed
@@ -489,6 +597,7 @@ final class SpaceLensViewModel {
     func backToMap() {
         guard case .done = phase else { return }
         phase = .results
+        applyLiveUpdatesIfPossible()
     }
 
     // MARK: - Layout (the treemap's level entries)
@@ -564,7 +673,8 @@ final class SpaceLensViewModel {
                         rect: .zero,
                         isDirectory: node.kind == .directory,
                         descendantCount: node.kind == .directory ? tree.descendantCount(of: index) : 0,
-                        lastModified: lastModifiedByPath[path])
+                        lastModified: scannedItemsByPath[path]?.lastModified,
+                        isDataless: node.isDataless)
                     return (path, item)
                 }
                 // Paths moved this session are gone from the map (Back to Map stays true).
@@ -606,7 +716,7 @@ final class SpaceLensViewModel {
         removedRoots.append(contentsOf: paths.map { ($0 as NSString).standardizingPath })
         flatItems.removeAll { isRemoved($0.path) }
         categoryTotals = Self.categoryTotals(from: flatItems)
-        lastModifiedByPath = lastModifiedByPath.filter { !isRemoved($0.key) }
+        scannedItemsByPath = scannedItemsByPath.filter { !isRemoved($0.key) }
         if let selected = selectedItem, let path = selected.path, isRemoved(path) {
             self.selectedItem = nil
         }
@@ -637,19 +747,29 @@ final class SpaceLensViewModel {
 
     private func resetScanState() {
         scanTask?.cancel()
+        stopLiveUpdateWatcher()
+        pendingLiveUpdatePaths = []
+        liveUpdateTask?.cancel()
+        liveUpdateTask = nil
+        directoryIndexByPath = [:]
+        liveUpdateRootDeviceID = nil
         tree = nil
         flatItems = []
         removedRoots = []
-        lastModifiedByPath = [:]
+        scannedItemsByPath = [:]
         categoryTotals = []
         currentRootIndex = 0
         breadcrumb = []
         selectedItem = nil
         selectedItemsByPath = [:]
+        cartScanID = nil
+        notice = nil
         layoutCacheKey = nil
         layoutCacheResult = []
         lastFailedItems = []
         scanFoundItems = false
+        scannedAtRootMtimeNs = nil
+        isMapStale = false
         cleaningProgress = nil
         progressTracker.reset()
         phase = .idle
@@ -658,6 +778,12 @@ final class SpaceLensViewModel {
     private func performScan() async {
         phase = .scanning
         lastFailedItems = []
+        // A fresh full scan supersedes every staged event and any in-flight
+        // partial rescan (startScan from .results does not pass through
+        // resetScanState, so the clear cannot live there alone).
+        pendingLiveUpdatePaths = []
+        liveUpdateTask?.cancel()
+        liveUpdateTask = nil
         let generation = progressTracker.start()
 
         // F5: the only scan failure the engine can really produce on a single root is
@@ -679,31 +805,232 @@ final class SpaceLensViewModel {
         flatItems = result.items
         scanFoundItems = !result.items.isEmpty
         removedRoots = []
-        var modifiedDates: [String: Date] = [:]
-        for item in result.items {
-            if let modified = item.lastModified, modifiedDates[item.path] == nil {
-                modifiedDates[item.path] = modified
-            }
-        }
-        lastModifiedByPath = modifiedDates
+        scannedItemsByPath = Self.index(result.items)
         currentRootIndex = 0
         breadcrumb = [0]
         categoryTotals = Self.categoryTotals(from: result.items)
         selectedItem = nil
         selectedItemsByPath = [:]
+        cartScanID = nil
+        notice = nil
         layoutCacheKey = nil
+        // The map is complete: this is the scan every cart built on it belongs to.
+        currentScanID = UUID()
+        // Track C: capture the root's mtime now that the walk is done, so later
+        // changes to the root folder itself are detectable by the staleness check.
+        scannedAtRootMtimeNs = stalenessChecker.currentRootMtimeNs(rootPath: rootPath)
+        isMapStale = false
+        // Full #7: the completed scan is the live update's baseline — the
+        // directory map, the root's device, and a fresh FSEvents watcher.
+        directoryIndexByPath = result.directoryIndexByPath
+        liveUpdateRootDeviceID = SpaceLensLiveUpdater.lstatDeviceID(rootPath)
+        startLiveUpdateWatcher()
         // An empty folder lands here too: `lifecycle` maps zero items to `empty` (F3).
         phase = .results
     }
 
+    // MARK: - Live updates (full #7: FSEvents → partial rescan)
+
+    /// Starts (or restarts) the watcher for the current root. Fail closed in two
+    /// ways: the caller's `canWatchRoot` gate (MAS: only bookmark-held paths), and
+    /// the watcher's own `start()` result — an unstartable stream leaves the map
+    /// on the staleness badge instead of pretending to watch.
+    private func startLiveUpdateWatcher() {
+        stopLiveUpdateWatcher()
+        guard canWatchRoot(rootPath) else { return }
+        liveWatcherGeneration = UUID()
+        let generation = liveWatcherGeneration
+        let watcher = SpaceLensEventWatcher(rootPath: rootPath) { [weak self] paths in
+            Task { @MainActor [weak self] in
+                self?.handleLiveEvents(paths, forGeneration: generation)
+            }
+        }
+        if watcher.start() {
+            eventWatcher = watcher
+        }
+    }
+
+    private func stopLiveUpdateWatcher() {
+        eventWatcher?.stop()
+        eventWatcher = nil
+    }
+
+    /// The watcher's entry point (internal so view-model tests can drive a batch
+    /// deterministically without waiting on FSEvents timing). Coalesced paths are
+    /// staged and applied while the results screen is what the user sees.
+    ///
+    /// `forGeneration` is the watcher generation the batch came from; a batch
+    /// from a watcher that a newer scan already replaced is dropped — its paths
+    /// describe the previous map, not this one. Tests omit it to use the
+    /// current generation.
+    func handleLiveEvents(_ paths: [String], forGeneration generation: UUID? = nil) {
+        let token = generation ?? liveWatcherGeneration
+        guard token == liveWatcherGeneration else { return }
+        let standardized = paths.map { ($0 as NSString).standardizingPath }
+        pendingLiveUpdatePaths.formUnion(standardized)
+        applyLiveUpdatesIfPossible()
+    }
+
+    /// Runs one partial rescan for everything staged, only while the results map
+    /// is on screen. Events that arrive during a review/clean/done stay staged
+    /// and flush when the map returns (Back to Map / dismiss review).
+    private func applyLiveUpdatesIfPossible() {
+        guard phase == .results, liveUpdateTask == nil, !pendingLiveUpdatePaths.isEmpty else { return }
+        let changedPaths = pendingLiveUpdatePaths
+        pendingLiveUpdatePaths = []
+        liveUpdateTask = Task { [weak self] in
+            await self?.runLiveUpdate(changedPaths: Array(changedPaths))
+        }
+    }
+
+    private func runLiveUpdate(changedPaths: [String]) async {
+        // The map was reset (a new scan started or the root changed): drop the
+        // batch — its paths describe a map that no longer exists. A generation
+        // check would race here, so the nil snapshot is the authoritative signal.
+        guard let snapshot = flatItemsSnapshotForLiveUpdate() else {
+            liveUpdateTask = nil
+            return
+        }
+        guard phase == .results else {
+            // The user left the results screen (review/clean/done): keep the
+            // events staged; the next return to the map flushes them.
+            liveUpdateTask = nil
+            pendingLiveUpdatePaths.formUnion(changedPaths)
+            return
+        }
+
+        let update = await liveUpdater.update(snapshot: snapshot, changedPaths: changedPaths)
+        guard !Task.isCancelled else {
+            liveUpdateTask = nil
+            return
+        }
+        guard phase == .results else {
+            // Phase moved while the partial rescan ran — same staging rule.
+            liveUpdateTask = nil
+            pendingLiveUpdatePaths.formUnion(changedPaths)
+            return
+        }
+        // `nil` = nothing to apply (no usable roots, or the update itself failed
+        // closed): the map keeps its previous state and the staleness badge
+        // stays honest about it. The paths are not re-staged.
+        guard let update else {
+            liveUpdateTask = nil
+            return
+        }
+
+        applyLiveUpdate(update)
+        // Clear the slot *before* flushing: the flush's re-entrancy guard must
+        // see this task finished, not still running.
+        liveUpdateTask = nil
+        // Events that arrived while this update ran start the next one.
+        applyLiveUpdatesIfPossible()
+    }
+
+    /// The snapshot handed to the updater: exactly the map state a scan left,
+    /// plus the tree's directory map and the root's device.
+    private func flatItemsSnapshotForLiveUpdate() -> SpaceLensLiveUpdater.Snapshot? {
+        guard tree != nil else { return nil }
+        return SpaceLensLiveUpdater.Snapshot(
+            rootPath: rootPath,
+            rootDeviceID: liveUpdateRootDeviceID,
+            items: flatItems,
+            knownDirectoryPaths: Set(directoryIndexByPath.keys)
+        )
+    }
+
+    /// Swaps in the rebuilt map. The old tree's node indices are invalid after
+    /// this, so navigation is remapped by path (a level that no longer exists
+    /// falls back to its deepest surviving ancestor), and the selection is
+    /// dropped — its node identity belongs to the previous map.
+    private func applyLiveUpdate(_ update: SpaceLensLiveUpdater.Update) {
+        // Capture the current level's path *before* the tree is swapped: the
+        // old tree's node indices become meaningless the moment it is replaced.
+        let levelComponents = pathComponentsBelowRoot(for: currentRootIndex)
+
+        tree = update.tree
+        flatItems = update.items
+        scannedItemsByPath = Self.index(update.items)
+        directoryIndexByPath = update.directoryIndexByPath
+        categoryTotals = Self.categoryTotals(from: update.items)
+        selectedItem = nil
+
+        remapBreadcrumb(toLevelComponents: levelComponents)
+
+        // A generation boundary: the scan-id gate now refuses any cart chosen on
+        // the previous map, and the notice says so only when a cart exists to
+        // orphan (an empty cart has nothing to refuse).
+        noteMapChanged()
+        if !selectedItemsByPath.isEmpty {
+            notice = Self.mapChangedNotice
+        }
+
+        // The map is current again: re-baseline the staleness badge so it reports
+        // only changes *not yet* incorporated by a live update.
+        scannedAtRootMtimeNs = stalenessChecker.currentRootMtimeNs(rootPath: rootPath)
+        isMapStale = false
+        layoutCacheKey = nil
+    }
+
+    /// The current level's path components below the scan root (the root's own
+    /// name is not included — `breadcrumb` already seeds it as node 0).
+    private func pathComponentsBelowRoot(for index: Int32) -> [String] {
+        guard let tree else { return [] }
+        var components: [String] = []
+        var current = index
+        while current != 0, current != ArenaTree.Node.noIndex {
+            components.append(tree.pathComponent(of: current))
+            current = tree.nodes[Int(current)].parentIndex
+        }
+        return components.reversed()
+    }
+
+    /// Rebuilds the breadcrumb against the new tree's directory map, keeping the
+    /// shape `performScan` seeds ([root] + one node per drilled level): every
+    /// level still on disk keeps its (new) index; the first missing level
+    /// truncates the trail to its deepest surviving ancestor.
+    private func remapBreadcrumb(toLevelComponents components: [String]) {
+        var remapped: [Int32] = [0]
+        var prefix = rootPath
+        for component in components {
+            let next = (prefix as NSString).appendingPathComponent(component)
+            guard let index = directoryIndexByPath[next] else { break }
+            remapped.append(index)
+            prefix = next
+        }
+        breadcrumb = remapped
+        currentRootIndex = remapped.last ?? 0
+    }
+
     private func scanItem(for displayItem: DisplayItem) -> ScanItem? {
         guard let path = displayItem.path, !displayItem.isSmallerBucket, !displayItem.isCategory else { return nil }
+        // The display cell only knows path/size/kind/date. The stat identity the scan
+        // captured (dev/ino/mtime…) lives on the scanned entry — carry it over, or the
+        // delete-time revalidation (`FileIdentityValidator`) would have nothing to
+        // compare. The cell's `size` stays: a folder shows its tree total, not the
+        // FTS entry's own size.
+        let scanned = scannedItemsByPath[path]
         return ScanItem(
             path: path,
             size: displayItem.size,
-            kind: displayItem.isDirectory ? .directory : .file,
-            lastModified: displayItem.lastModified
+            kind: scanned?.kind ?? (displayItem.isDirectory ? .directory : .file),
+            lastAccessed: scanned?.lastAccessed,
+            lastModified: displayItem.lastModified ?? scanned?.lastModified,
+            deviceID: scanned?.deviceID,
+            inode: scanned?.inode,
+            linkCount: scanned?.linkCount,
+            isDataless: scanned?.isDataless ?? displayItem.isDataless,
+            mtimeNanoseconds: scanned?.mtimeNanoseconds
         )
+    }
+
+    /// First scanned entry per path.
+    private static func index(_ items: [ScanItem]) -> [String: ScanItem] {
+        var byPath: [String: ScanItem] = [:]
+        byPath.reserveCapacity(items.count)
+        for item in items where byPath[item.path] == nil {
+            byPath[item.path] = item
+        }
+        return byPath
     }
 
     private func resolvedPath(of index: Int32, in tree: ArenaTree) -> String {
@@ -837,6 +1164,7 @@ extension SpaceLensViewModel {
 
         self.tree = tree
         flatItems = items
+        scannedItemsByPath = Self.index(items)
         scanFoundItems = !items.isEmpty
         currentRootIndex = rootIndex
         breadcrumb = [rootIndex]
@@ -862,6 +1190,7 @@ extension SpaceLensViewModel {
                 path: node.path,
                 size: node.bytes,
                 kind: node.isDirectory ? .directory : .file)
+            cartScanID = currentScanID
         }
     }
 }

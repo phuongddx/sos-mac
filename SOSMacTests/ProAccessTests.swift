@@ -34,6 +34,19 @@ private final class FakeLicenseProvider: ProLicenseProviding {
     func restore() async {
         restoreCallCount += 1
     }
+
+    var isPurchasePending = false
+    private var changeHandler: (@MainActor () -> Void)?
+    func observeChanges(_ handler: @escaping @MainActor () -> Void) {
+        changeHandler = handler
+    }
+    /// Simulates a `Transaction.updates` delivery (purchase elsewhere,
+    /// refund, revocation) changing the entitlement out of band.
+    func deliverUpdate(isPro newValue: Bool) {
+        isPro = newValue
+        isPurchasePending = false
+        changeHandler?()
+    }
 }
 
 @Suite("ProAccess freemium gate")
@@ -131,5 +144,37 @@ struct ProAccessTests {
 
         #expect(pro.plans.map(\.kind) == [.lifetime, .yearly])
         #expect(pro.plans.map(\.displayPrice) == ["$29.99", "$19.99"])
+    }
+
+    @Test("out-of-band updates (purchase, refund) change the gate without a relaunch")
+    func liveUpdatesReachTheGate() async throws {
+        let provider = FakeLicenseProvider()
+        let pro = ProAccess(provider: provider)
+        await pro.start()
+        pro.require(for: .protection)
+
+        provider.deliverUpdate(isPro: true)
+        #expect(pro.isPro)
+        #expect(pro.paywallFeature == nil)
+
+        provider.deliverUpdate(isPro: false)
+        #expect(!pro.isPro)
+        #expect(!pro.require(for: .protection))
+    }
+
+    @Test("a pending purchase shows the waiting-for-approval message")
+    func pendingPurchaseMessage() async throws {
+        let provider = FakeLicenseProvider()
+        let pro = ProAccess(provider: provider)
+        await pro.start()
+        #expect(pro.pendingMessage == nil)
+
+        provider.isPurchasePending = true
+        provider.deliverUpdate(isPro: false)
+        // deliverUpdate clears pending; set it again and re-sync via start().
+        provider.isPurchasePending = true
+        await pro.start()
+        #expect(pro.pendingMessage != nil)
+        #expect(!pro.isPro)
     }
 }

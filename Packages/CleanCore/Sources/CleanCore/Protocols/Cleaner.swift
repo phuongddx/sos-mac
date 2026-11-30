@@ -13,13 +13,32 @@ extension Cleaner {
         var succeeded: [ScanItem] = []
         var failed: [CleanResult.FailedItem] = []
 
+        // Checks and logging live *inside* this one method — they add no second
+        // route to removal. Every item ends in exactly one audit line.
+        let validator = FileIdentityValidator()
+        let audit = CleanAuditLog.current
+
         for item in items {
+            // Revalidate against the scan (identity, and the subtree for a
+            // folder) right before the move. A rejection fails closed: the item
+            // is not touched, the batch continues.
+            if let reason = await validator.validate(item) {
+                failed.append(.init(item: item, reason: reason))
+                audit.record(entry: .init(path: item.path, size: item.size, kind: item.kind,
+                                          ok: false, error: reason))
+                continue
+            }
+
             let url = URL(fileURLWithPath: item.path)
             do {
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
                 succeeded.append(item)
+                audit.record(entry: .init(path: item.path, size: item.size, kind: item.kind, ok: true))
             } catch {
-                failed.append(.init(item: item, reason: error.localizedDescription))
+                let reason = error.localizedDescription
+                failed.append(.init(item: item, reason: reason))
+                audit.record(entry: .init(path: item.path, size: item.size, kind: item.kind,
+                                          ok: false, error: reason))
             }
         }
 

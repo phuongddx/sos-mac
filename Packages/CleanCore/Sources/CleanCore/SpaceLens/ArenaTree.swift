@@ -13,6 +13,8 @@ public struct ArenaTree: Sendable {
         public internal(set) var size: Int64
         public let kind: ScanItemKind
         public let parentIndex: Int32
+        /// SF_DATALESS placeholder (iCloud/evicted): mapped, never cleanable.
+        public let isDataless: Bool
         var firstChildIndex: Int32 = Node.noIndex
         var nextSiblingIndex: Int32 = Node.noIndex
     }
@@ -31,7 +33,8 @@ public struct ArenaTree: Sendable {
         pathComponent: String,
         size: Int64,
         kind: ScanItemKind,
-        parentIndex: Int32
+        parentIndex: Int32,
+        isDataless: Bool = false
     ) -> Int32 {
         let componentBytes = Array(pathComponent.utf8)
         let start = Int32(stringPool.count)
@@ -44,7 +47,8 @@ public struct ArenaTree: Sendable {
                 componentLength: Int32(componentBytes.count),
                 size: size,
                 kind: kind,
-                parentIndex: parentIndex
+                parentIndex: parentIndex,
+                isDataless: isDataless
             )
         )
 

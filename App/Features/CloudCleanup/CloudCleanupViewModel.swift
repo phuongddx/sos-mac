@@ -1,3 +1,6 @@
+// Developer ID (DMG) build only: Cloud Cleanup's Google Drive / Dropbox /
+// OneDrive OAuth flows are not part of the sandboxed App Store target.
+#if !MAS_BUILD
 import Foundation
 import Observation
 import CleanCore
@@ -949,4 +952,5 @@ extension CloudCleanupViewModel.Provider {
         }
     }
 }
+#endif
 #endif

@@ -1,6 +1,7 @@
 #ifndef CFTS_H
 #define CFTS_H
 
+#include <stdint.h>
 #include <fts.h>
 #include <sys/stat.h>
 
@@ -29,8 +30,11 @@ static inline short cfts_entry_info(const FTSENT *ent) {
     return ent->fts_info;
 }
 
+// Allocated size (st_blocks * 512 — the `du` convention), not the logical
+// st_size: a 100-byte file occupies one filesystem block, a sparse or
+// dataless file occupies none. Null-safe: no stat data reads as 0.
 static inline off_t cfts_entry_size(const FTSENT *ent) {
-    return ent->fts_statp ? ent->fts_statp->st_size : 0;
+    return ent->fts_statp ? (off_t)ent->fts_statp->st_blocks * 512 : 0;
 }
 
 static inline time_t cfts_entry_atime(const FTSENT *ent) {
@@ -39,6 +43,32 @@ static inline time_t cfts_entry_atime(const FTSENT *ent) {
 
 static inline time_t cfts_entry_mtime(const FTSENT *ent) {
     return ent->fts_statp ? ent->fts_statp->st_mtime : 0;
+}
+
+static inline uint64_t cfts_entry_dev(const FTSENT *ent) {
+    return ent->fts_statp ? (uint64_t)ent->fts_statp->st_dev : 0;
+}
+
+static inline uint64_t cfts_entry_ino(const FTSENT *ent) {
+    return ent->fts_statp ? (uint64_t)ent->fts_statp->st_ino : 0;
+}
+
+static inline uint32_t cfts_entry_nlink(const FTSENT *ent) {
+    return ent->fts_statp ? (uint32_t)ent->fts_statp->st_nlink : 0;
+}
+
+static inline uint64_t cfts_entry_blocks(const FTSENT *ent) {
+    return ent->fts_statp ? (uint64_t)ent->fts_statp->st_blocks : 0;
+}
+
+static inline uint32_t cfts_entry_flags(const FTSENT *ent) {
+    return ent->fts_statp ? (uint32_t)ent->fts_statp->st_flags : 0;
+}
+
+static inline int64_t cfts_entry_mtime_ns(const FTSENT *ent) {
+    if (!ent->fts_statp) return 0;
+    return (int64_t)ent->fts_statp->st_mtimespec.tv_sec * 1000000000
+         + (int64_t)ent->fts_statp->st_mtimespec.tv_nsec;
 }
 
 #endif /* CFTS_H */

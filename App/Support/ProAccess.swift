@@ -52,6 +52,20 @@ protocol ProLicenseProviding: AnyObject {
     func purchase(_ plan: ProPlan) async
     /// Restores past purchases (AppStore.sync / license re-check).
     func restore() async
+
+    /// True while the last purchase is waiting for outside approval
+    /// (StoreKit `.pending`: Ask to Buy, Strong Customer Authentication).
+    var isPurchasePending: Bool { get }
+    /// Registers the one callback the provider fires whenever its state
+    /// changes outside a call `ProAccess` made (a `Transaction.updates`
+    /// purchase, refund, revocation or expiry), so the gate updates live.
+    func observeChanges(_ handler: @escaping @MainActor () -> Void)
+}
+
+extension ProLicenseProviding {
+    var isPurchasePending: Bool { false }
+    /// Providers with no out-of-band updates (license key, mock) ignore it.
+    func observeChanges(_ handler: @escaping @MainActor () -> Void) {}
 }
 
 /// The app-wide Pro entitlement. Free tier: every scan and every results
@@ -68,6 +82,9 @@ final class ProAccess {
     private(set) var isPurchasing = false
     private(set) var purchaseError: String?
     private(set) var restoreMessage: String?
+    /// Shown while a purchase waits for approval; Pro unlocks when the
+    /// approved transaction arrives through the provider's updates.
+    private(set) var pendingMessage: String?
 
     private let provider: any ProLicenseProviding
 
@@ -84,6 +101,16 @@ final class ProAccess {
         #endif
         #endif
         isPro = self.provider.isPro
+        // Live entitlement: purchases made elsewhere, refunds and revocations
+        // update the gate without a relaunch.
+        self.provider.observeChanges { [weak self] in
+            self?.providerDidChange()
+        }
+    }
+
+    private func providerDidChange() {
+        syncFromProvider()
+        if isPro { paywallFeature = nil }
     }
 
     // MARK: - Lifecycle
@@ -98,6 +125,9 @@ final class ProAccess {
         isPro = provider.isPro
         plans = provider.plans
         purchaseError = provider.lastError
+        pendingMessage = provider.isPurchasePending
+            ? "Your purchase is waiting for approval. Pro unlocks as soon as it's approved — you can close this window."
+            : nil
     }
 
     // MARK: - The gate
@@ -116,6 +146,7 @@ final class ProAccess {
         paywallFeature = nil
         purchaseError = nil
         restoreMessage = nil
+        pendingMessage = nil
     }
 
     // MARK: - Paywall actions

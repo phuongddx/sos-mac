@@ -6,8 +6,16 @@ import Foundation
 /// Lens itself consumes `buildTree()` for the hierarchical view.
 public struct DiskTreeScanner: Scanner {
     public let rootPath: String
+    /// The entry source. Defaults to the real FTS walk; tests inject a
+    /// synthetic stream for cases a temp dir can't produce (SF_DATALESS).
+    private let walk: @Sendable (String) -> AsyncStream<ScanItem>
 
     public init(rootPath: String) {
+        self.init(rootPath: rootPath, walk: { FTSWrapper.walk(root: $0) })
+    }
+
+    init(rootPath: String, walk: @escaping @Sendable (String) -> AsyncStream<ScanItem>) {
+        self.walk = walk
         // Normalizes away things like a trailing slash or redundant "//" —
         // buildTree() matches a child's `deletingLastPathComponent` against
         // this exact string to find its parent node, so any inconsistency
@@ -25,21 +33,16 @@ public struct DiskTreeScanner: Scanner {
     /// disks, iCloud placeholder files, large `~/Library` trees), and
     /// without live feedback a slow-but-working scan is indistinguishable
     /// from a hung one in the UI.
-    public func buildTree(onProgress: (@Sendable (ScanProgress) -> Void)? = nil) async -> (tree: ArenaTree, items: [ScanItem]) {
-        var arena = ArenaTree()
-        var indexByPath: [String: Int32] = [:]
+    ///
+    /// The tree itself is built by `SpaceLensTreeBuilder` — the one shared
+    /// construction path — so a partial-rescan rebuild through the same
+    /// builder is pixel-identical in shape to what this full scan produced.
+    public func buildTree(onProgress: (@Sendable (ScanProgress) -> Void)? = nil) async -> (
+        tree: ArenaTree, items: [ScanItem], directoryIndexByPath: [String: Int32]
+    ) {
         var items: [ScanItem] = []
 
-        let rootComponent = (rootPath as NSString).lastPathComponent
-        let rootIndex = arena.addNode(
-            pathComponent: rootComponent.isEmpty ? rootPath : rootComponent,
-            size: 0,
-            kind: .directory,
-            parentIndex: ArenaTree.Node.noIndex
-        )
-        indexByPath[rootPath] = rootIndex
-
-        for await item in FTSWrapper.walk(root: rootPath) {
+        for await item in walk(rootPath) {
             // AsyncStream's `for await` doesn't stop on its own just because
             // the enclosing Task was cancelled — it only stops once this loop
             // itself breaks, which then lets the stream's onTermination fire
@@ -47,25 +50,10 @@ public struct DiskTreeScanner: Scanner {
             // cancelled Space Lens scan on a slow/spinning drive would keep
             // walking the full tree in the background regardless.
             if Task.isCancelled { break }
+            // The walk yields the root entry itself; the tree builder makes
+            // its own root node from `rootPath`, so the flat list keeps only
+            // the entries *under* the root.
             guard item.path != rootPath else { continue }
-
-            let parentPath = (item.path as NSString).deletingLastPathComponent
-            guard let parentIndex = indexByPath[parentPath] else { continue }
-
-            let component = (item.path as NSString).lastPathComponent
-            // Directories start at 0 and get their real total from
-            // recomputeDirectorySizes() below; files carry their true size.
-            let size: Int64 = item.kind == .directory ? 0 : item.size
-            let nodeIndex = arena.addNode(
-                pathComponent: component,
-                size: size,
-                kind: item.kind,
-                parentIndex: parentIndex
-            )
-
-            if item.kind == .directory {
-                indexByPath[item.path] = nodeIndex
-            }
             items.append(item)
 
             if let onProgress, items.count % 2000 == 0 {
@@ -73,7 +61,7 @@ public struct DiskTreeScanner: Scanner {
             }
         }
 
-        arena.recomputeDirectorySizes()
-        return (arena, items)
+        let built = SpaceLensTreeBuilder().build(rootPath: rootPath, items: items)
+        return (built.tree, items, built.directoryIndexByPath)
     }
 }

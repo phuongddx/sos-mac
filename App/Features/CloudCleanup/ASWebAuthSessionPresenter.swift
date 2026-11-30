@@ -1,3 +1,6 @@
+// Developer ID (DMG) build only: Cloud Cleanup's Google Drive / Dropbox /
+// OneDrive OAuth flows are not part of the sandboxed App Store target.
+#if !MAS_BUILD
 import AuthenticationServices
 import AppKit
 import CleanCore
@@ -50,3 +53,4 @@ final class ASWebAuthSessionPresenter: NSObject, OAuthWebSessionPresenting, ASWe
         NSApplication.shared.windows.first { $0.isKeyWindow } ?? NSApplication.shared.windows.first ?? NSWindow()
     }
 }
+#endif

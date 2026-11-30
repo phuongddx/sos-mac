@@ -183,7 +183,14 @@ private struct SpaceLensScreen: View {
     private var resultsContent: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
+                if let notice = viewModel.notice {
+                    BannerView(kind: .warn, title: notice)
+                        .padding(.horizontal, Theme.Spacing.s5)
+                        .padding(.top, Theme.Spacing.s2)
+                        .accessibilityIdentifier("spacelens-notice")
+                }
                 breadcrumbBar
+                staleMapBanner
                 GeometryReader { geo in
                     let items = viewModel.layoutRects(in: CGRect(origin: .zero, size: geo.size))
                     TreemapCanvasView(
@@ -249,6 +256,21 @@ private struct SpaceLensScreen: View {
         .padding(.bottom, Theme.Spacing.s2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Folder path")
+    }
+
+    /// Track C: the lightweight staleness badge — honesty about the map's numbers,
+    /// shown over `results` and behind the review sheet. Informational only: nothing
+    /// here disables review or clean; the per-item safety path never reads this.
+    @ViewBuilder
+    private var staleMapBanner: some View {
+        if viewModel.isMapStale {
+            BannerView(
+                kind: .info,
+                title: "The folder changed since the scan — numbers may be out of date.")
+                .padding(.horizontal, Theme.Spacing.s5)
+                .padding(.bottom, Theme.Spacing.s2)
+                .accessibilityIdentifier("spacelens-stale-badge")
+        }
     }
 
     @ViewBuilder

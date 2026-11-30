@@ -115,7 +115,7 @@ final class JunkCleanerViewModel {
     init(modelContext: ModelContext,
          rules: [JunkRule] = JunkRule.allowlist,
          cleaner: any Cleaner = DefaultCleaner(),
-         privilegedHelper: any JunkPrivilegedTrashing = PrivilegedHelperClient()) {
+         privilegedHelper: any JunkPrivilegedTrashing = JunkCleanerViewModel.defaultPrivilegedHelper()) {
         self.modelContext = modelContext
         self.rules = rules
         self.scanner = JunkScanner(rules: rules)
@@ -620,6 +620,31 @@ extension JunkRule {
     }
 }
 
+extension JunkCleanerViewModel {
+    /// The build's production privileged route: the helper client in the Developer ID
+    /// build; in the App Store build (no helper, sandboxed) a fail-closed stand-in. The
+    /// MAS allowlist has no root-owned rule, so nothing should ever reach it.
+    static func defaultPrivilegedHelper() -> any JunkPrivilegedTrashing {
+        #if MAS_BUILD
+        UnavailablePrivilegedTrashing()
+        #else
+        PrivilegedHelperClient()
+        #endif
+    }
+}
+
+#if MAS_BUILD
+/// App Store build: there is no privileged helper. Any root-owned path is refused
+/// (fail closed) rather than attempted from inside the sandbox.
+@MainActor
+struct UnavailablePrivilegedTrashing: JunkPrivilegedTrashing {
+    func trashSystemPath(_ path: String) async throws {
+        throw PrivilegedHelperError.operationFailed(
+            "System-owned items can't be moved in the App Store version.")
+    }
+}
+#else
 // MARK: - PrivilegedHelperClient conformance (the production route)
 
 extension PrivilegedHelperClient: JunkPrivilegedTrashing {}
+#endif
