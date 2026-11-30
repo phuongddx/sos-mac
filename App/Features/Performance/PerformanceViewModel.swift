@@ -129,8 +129,10 @@ final class PerformanceViewModel {
         /// The one privileged-helper client for the app session. A `static let` is built on
         /// first access — that is the first real maintenance run, never view-model
         /// construction or a fixture launch.
+        #if !MAS_BUILD
         @MainActor
         private static let sharedHelperClient = PrivilegedHelperClient()
+        #endif
 
         var sample: @MainActor () -> Sample
         /// Called once per polling start: production drops the CPU tick baseline so the
@@ -163,6 +165,18 @@ final class PerformanceViewModel {
             // the cache below only latches successful reads.
             var cachedBootTime: Date?
             var cachedIsAppleSilicon: Bool?
+            // The App Store build has no privileged helper (and hides the Maintenance
+            // card): these seams fail closed instead of reaching an XPC daemon that is
+            // not there.
+            #if MAS_BUILD
+            let purgeRAM: @MainActor () async throws -> Void = { throw unavailableInAppStoreBuild }
+            let flushDNS: @MainActor () async throws -> Void = { throw unavailableInAppStoreBuild }
+            let registerHelper: @MainActor () throws -> Void = { throw unavailableInAppStoreBuild }
+            #else
+            let purgeRAM: @MainActor () async throws -> Void = { try await sharedHelperClient.purgeMemory() }
+            let flushDNS: @MainActor () async throws -> Void = { try await sharedHelperClient.flushDNSCache() }
+            let registerHelper: @MainActor () throws -> Void = { try sharedHelperClient.register() }
+            #endif
             return Seams(
                 sample: {
                     var sample = Sample()
@@ -183,9 +197,9 @@ final class PerformanceViewModel {
                     return sample
                 },
                 resetCPUBaseline: { baseline.previousTicks = nil },
-                purgeRAM: { try await sharedHelperClient.purgeMemory() },
-                flushDNS: { try await sharedHelperClient.flushDNSCache() },
-                registerHelper: { try sharedHelperClient.register() },
+                purgeRAM: purgeRAM,
+                flushDNS: flushDNS,
+                registerHelper: registerHelper,
                 openLoginItemsSettings: { SMAppService.openSystemSettingsLoginItems() },
                 loginItems: { LoginItemsManager.listInstalledAgents() },
                 loginStatus: { LoginItemsManager.mainAppLoginItemStatus() },
@@ -213,6 +227,11 @@ final class PerformanceViewModel {
                     NSWorkspace.shared.open(helperURL)
                 })
         }
+
+        #if MAS_BUILD
+        private static let unavailableInAppStoreBuild =
+            PrivilegedHelperError.operationFailed("This maintenance action isn't available in the App Store version.")
+        #endif
 
         /// The live seams' CPU tick baseline — same `@MainActor`-box pattern as
         /// `FixtureLoginState`: the sample and reset closures share the box, not a

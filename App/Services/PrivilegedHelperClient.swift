@@ -22,6 +22,9 @@ public enum PrivilegedHelperError: Error, Sendable, LocalizedError {
     }
 }
 
+// Developer ID (DMG) build only: the App Store build embeds no privileged
+// helper and never registers an `SMAppService.daemon`.
+#if !MAS_BUILD
 /// App-side wrapper for the `com.nextlabs.sosmac.privilegedhelper` daemon —
 /// registration/status via `SMAppService.daemon(plistName:)` (never the
 /// deprecated `SMJobBless`) plus an async wrapper around the XPC connection.
@@ -158,3 +161,4 @@ private actor ResumeOnce {
         continuation.resume(with: result)
     }
 }
+#endif

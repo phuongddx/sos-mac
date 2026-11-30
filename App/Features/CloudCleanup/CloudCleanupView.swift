@@ -1,3 +1,6 @@
+// Developer ID (DMG) build only: Cloud Cleanup's Google Drive / Dropbox /
+// OneDrive OAuth flows are not part of the sandboxed App Store target.
+#if !MAS_BUILD
 import SwiftUI
 import AppKit
 import CleanCore
@@ -783,3 +786,4 @@ private struct CloudCleanupScreen: View {
         let rows: [ReviewItemRow.Model]
     }
 }
+#endif
