@@ -23,6 +23,9 @@ struct PaywallView: View {
                     if let error = pro.purchaseError {
                         BannerView(kind: .err, title: "Purchase failed", text: error)
                     }
+                    if let message = pro.pendingMessage {
+                        BannerView(kind: .info, title: "Purchase pending", text: message)
+                    }
                     if let message = pro.restoreMessage {
                         BannerView(kind: .info, title: "Restore", text: message)
                     }
@@ -131,7 +134,7 @@ struct PaywallView: View {
             }
             Spacer(minLength: Theme.Spacing.s3)
             VStack(alignment: .trailing, spacing: Theme.Spacing.s2) {
-                Text(plan.displayPrice)
+                Text(plan.kind == .yearly ? "\(plan.displayPrice) / year" : plan.displayPrice)
                     .font(Theme.Font.title2)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -181,21 +184,25 @@ struct PaywallView: View {
     }
 }
 
-/// Paywall legal links — placeholder URLs that a build can override through
-/// Info.plist (`ProTermsURL`, `ProPrivacyURL`) without a code change.
+/// Paywall legal links (guideline 3.1.2). Terms of Use is Apple's standard
+/// EULA; Privacy is the SOS Mac landing site's policy. A build can still
+/// override either through Info.plist (`ProTermsURL`, `ProPrivacyURL`).
 enum PaywallLinks {
+    static let defaultTermsURL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+    static let defaultPrivacyURL = "https://phuongddx.github.io/sos-mac-landing/privacy/"
+
     static var termsURL: URL {
-        Self.url(forKey: "ProTermsURL", placeholder: "https://nextlabs.example/sos-mac/terms")
+        Self.url(forKey: "ProTermsURL", fallback: defaultTermsURL)
     }
     static var privacyURL: URL {
-        Self.url(forKey: "ProPrivacyURL", placeholder: "https://nextlabs.example/sos-mac/privacy")
+        Self.url(forKey: "ProPrivacyURL", fallback: defaultPrivacyURL)
     }
 
-    private static func url(forKey key: String, placeholder: String) -> URL {
+    private static func url(forKey key: String, fallback: String) -> URL {
         if let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String,
-           let configured = URL(string: raw), configured.scheme?.hasPrefix("http") == true {
+           let configured = URL(string: raw), configured.scheme == "https" {
             return configured
         }
-        return URL(string: placeholder)!
+        return URL(string: fallback)!
     }
 }
