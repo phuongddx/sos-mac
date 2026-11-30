@@ -144,6 +144,7 @@
 		9906D6A5CF244ED37DDB52BC /* CleanCore in Frameworks */ = {isa = PBXBuildFile; productRef = 304E8D9E6194ABADF4A0C9E6 /* CleanCore */; };
 		9B282130DCD4F8E45A091E89 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78116D60A7591C3E1D1E111 /* Theme.swift */; };
 		9C256ECFD03A15A92272C000 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2212133287D5A40215D51B3F /* Assets.xcassets */; };
+		9DA73DB9015FDE395B402163 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D680076D79F866FE36F06339 /* PrivacyInfo.xcprivacy */; };
 		9F677E2B9ABC28418466526F /* BannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F9BD42E1F51C8416E7A7986 /* BannerView.swift */; };
 		A16DB233ABA5B38CD5B9211A /* PerformanceMetricCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE065D77765989EBA1EA28F3 /* PerformanceMetricCards.swift */; };
 		A1CC8677CF00D715F72651BB /* ProtectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80C73390FD3C0119541F076 /* ProtectionViewModel.swift */; };
@@ -391,6 +392,7 @@
 		D484F4538B320905C1A10F26 /* ProtectionViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectionViewModelTests.swift; sourceTree = "<group>"; };
 		D4D8888421C6C248085AA4EB /* ReviewFrameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewFrameView.swift; sourceTree = "<group>"; };
 		D60AE4D0BE44E292519DD599 /* PerformanceViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceViewModel.swift; sourceTree = "<group>"; };
+		D680076D79F866FE36F06339 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D6A59A503F6AE960C6CD51B4 /* ConfirmItemList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmItemList.swift; sourceTree = "<group>"; };
 		D78116D60A7591C3E1D1E111 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DC8C786373ED8EAC1859688C /* UninstallerReviewDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallerReviewDetail.swift; sourceTree = "<group>"; };
@@ -497,6 +499,7 @@
 			children = (
 				629744F5A23957F4DCE526F7 /* App */,
 				031D2175453B3650FA05DA1D /* MenuBarHelper */,
+				47962D99FE40A263436C0AE8 /* MenuBarHelperMAS */,
 				3591A759099A03CB61D76D3E /* Packages */,
 				E611D953C857CEE55508FCE2 /* PrivilegedHelper */,
 				4F47A6308D18602C55C03F8C /* Resources */,
@@ -539,6 +542,15 @@
 				A0EF1DBAA9A5560ACF98A63C /* ProgressiveCleaner.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		47962D99FE40A263436C0AE8 /* MenuBarHelperMAS */ = {
+			isa = PBXGroup;
+			children = (
+				D680076D79F866FE36F06339 /* PrivacyInfo.xcprivacy */,
+			);
+			name = MenuBarHelperMAS;
+			path = App/Resources/MenuBarHelperMAS;
 			sourceTree = "<group>";
 		};
 		4DEEC95864B8D7460364044D /* Protection */ = {
@@ -952,6 +964,7 @@
 			buildConfigurationList = 365AE2D6451AF905DACD8782 /* Build configuration list for PBXNativeTarget "MenuBarHelperMAS" */;
 			buildPhases = (
 				594F7FB63F19D45F3E7E62A4 /* Sources */,
+				1073901FAAE425280BBAEAF5 /* Resources */,
 				5DBE97CAC69E4DCC3F1899B0 /* Frameworks */,
 			);
 			buildRules = (
@@ -1039,6 +1052,14 @@
 			files = (
 				EB92BC2935C2C878D16A34D0 /* Assets.xcassets in Resources */,
 				576FDBBB76738B610156C854 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1073901FAAE425280BBAEAF5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9DA73DB9015FDE395B402163 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1695,6 +1716,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1718,6 +1740,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -1792,6 +1815,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -1888,6 +1912,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
