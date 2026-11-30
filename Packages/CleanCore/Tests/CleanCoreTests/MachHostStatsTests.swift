@@ -9,13 +9,47 @@ struct MachHostStatsTests {
     }
 
     @Test func cpuUsagePercentBetweenTwoRealSamplesIsInValidRange() async throws {
+        // On shared CI runners (virtualised hosts) the kernel's tick counters
+        // can stay unchanged for longer than a fixed short sleep, and then
+        // `cpuUsagePercent` correctly fails closed with `nil`. Sample again
+        // until the counters advance (bounded at ~5 s) instead of relying on a
+        // single 0.2 s window.
         let first = try #require(MachHostStats.cpuTicks())
-        try await Task.sleep(nanoseconds: 200_000_000) // 0.2s — enough for tick counts to advance
-        let second = try #require(MachHostStats.cpuTicks())
+        var second = try #require(MachHostStats.cpuTicks())
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while second.total <= first.total, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+            second = try #require(MachHostStats.cpuTicks())
+        }
 
+        guard second.total > first.total else {
+            // Counters never advanced: the documented fail-closed result.
+            #expect(MachHostStats.cpuUsagePercent(from: first, to: second) == nil)
+            return
+        }
         let percent = try #require(MachHostStats.cpuUsagePercent(from: first, to: second))
         #expect(percent >= 0)
         #expect(percent <= 100)
+    }
+
+    @Test func cpuUsagePercentComputesBusyShareFromSyntheticTicks() throws {
+        let previous = CPUTicks(user: 100, system: 50, idle: 800, nice: 50)
+        // +40 user, +20 system, +120 idle, +20 nice → 200 ticks, 80 busy.
+        let current = CPUTicks(user: 140, system: 70, idle: 920, nice: 70)
+        let percent = try #require(MachHostStats.cpuUsagePercent(from: previous, to: current))
+        #expect(abs(percent - 40) < 0.0001)
+    }
+
+    @Test func cpuUsagePercentIsZeroWhenOnlyIdleAdvances() throws {
+        let previous = CPUTicks(user: 10, system: 10, idle: 10, nice: 10)
+        let current = CPUTicks(user: 10, system: 10, idle: 110, nice: 10)
+        #expect(try #require(MachHostStats.cpuUsagePercent(from: previous, to: current)) == 0)
+    }
+
+    @Test func cpuUsagePercentReturnsNilWhenTotalGoesBackwards() {
+        let previous = CPUTicks(user: 20, system: 20, idle: 20, nice: 20)
+        let current = CPUTicks(user: 10, system: 10, idle: 10, nice: 10)
+        #expect(MachHostStats.cpuUsagePercent(from: previous, to: current) == nil)
     }
 
     @Test func cpuUsagePercentReturnsNilWhenSamplesAreIdentical() {
