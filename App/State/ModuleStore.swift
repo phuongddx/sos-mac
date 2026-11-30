@@ -36,7 +36,9 @@ final class ModuleStore {
     private var _uninstaller: UninstallerViewModel?
     private var _updater: UpdaterViewModel?
     private var _performance: PerformanceViewModel?
+    #if !MAS_BUILD
     private var _cloudCleanup: CloudCleanupViewModel?
+    #endif
     private var _protection: ProtectionViewModel?
 
     init(modelContext: ModelContext) {
@@ -140,12 +142,16 @@ final class ModuleStore {
         return module
     }
 
+    #if !MAS_BUILD
+    /// Developer ID build only: the App Store build excludes Cloud Cleanup's
+    /// OAuth provider flows (the sidebar never offers it there).
     var cloudCleanup: CloudCleanupViewModel {
         if let _cloudCleanup { return _cloudCleanup }
         let module = CloudCleanupViewModel()
         _cloudCleanup = module
         return module
     }
+    #endif
 
     var protection: ProtectionViewModel {
         if let _protection { return _protection }
@@ -201,8 +207,12 @@ final class ModuleStore {
         case .performance:
             return false
         case .cloudCleanup:
+            #if MAS_BUILD
+            return false
+            #else
             guard let cloud = _cloudCleanup else { return false }
             return cloud.isAnyProviderBusy
+            #endif
         case .protection:
             return _protection?.isBusy == true
         }

@@ -36,6 +36,9 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
+        # bundle and executable name.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
@@ -100,6 +103,10 @@ targets:
       - path: MenuBarHelper
       - path: App/DesignSystem/Theme.swift
       - path: App/DesignSystem/AuroraSurface.swift
+      # The App Store helper ships its own privacy manifest (the DMG helper
+      # stays byte-identical).
+      - path: App/Resources/MenuBarHelperMAS/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: MenuBarHelperMAS
@@ -147,6 +154,9 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
+        # bundle and executable name.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
