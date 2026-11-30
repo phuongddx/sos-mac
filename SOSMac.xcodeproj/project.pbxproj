@@ -1518,7 +1518,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.privilegedhelper;
 				PRODUCT_NAME = com.nextlabs.sosmac.privilegedhelper;
 				SDKROOT = macosx;
@@ -1658,7 +1658,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				SDKROOT = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1677,7 +1677,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.privilegedhelper;
 				PRODUCT_NAME = com.nextlabs.sosmac.privilegedhelper;
 				SDKROOT = macosx;
@@ -1700,7 +1700,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac;
 				SDKROOT = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1725,7 +1725,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac;
 				PRODUCT_NAME = SOSMacMAS;
 				SDKROOT = macosx;
@@ -1772,7 +1772,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
@@ -1799,7 +1799,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac;
 				PRODUCT_NAME = SOSMacMAS;
 				SDKROOT = macosx;
@@ -1825,7 +1825,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				PRODUCT_NAME = MenuBarHelperMAS;
 				SDKROOT = macosx;
@@ -1850,7 +1850,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac.menubarhelper;
 				SDKROOT = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1893,7 +1893,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nextlabs.sosmac;
 				SDKROOT = macosx;
 				SWIFT_STRICT_CONCURRENCY = complete;

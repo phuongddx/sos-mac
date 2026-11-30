@@ -145,7 +145,7 @@ postbuildScripts:
 
 **SOSMac Target**:
 - Bundle ID: `com.nextlabs.sosmac`
-- Marketing Version: `0.1.0`
+- Marketing Version: `1.0.0` (all three targets: app and both helpers)
 - Depends on CleanCore, TreemapKit, MenuBarHelper
 
 **MenuBarHelper Target**:
