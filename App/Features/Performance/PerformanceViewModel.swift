@@ -175,7 +175,14 @@ final class PerformanceViewModel {
             #else
             let purgeRAM: @MainActor () async throws -> Void = { try await sharedHelperClient.purgeMemory() }
             let flushDNS: @MainActor () async throws -> Void = { try await sharedHelperClient.flushDNSCache() }
-            let registerHelper: @MainActor () throws -> Void = { try sharedHelperClient.register() }
+            let registerHelper: @MainActor () throws -> Void = {
+                try sharedHelperClient.register()
+                // `SMAppService.h` requires re-registering when the daemon's executable or
+                // plist changes; the launch-time guard (`PrivilegedHelperRegistration`)
+                // compares against the fingerprint stored here, so a manual register right
+                // after an update doesn't trigger a spurious repair cycle on the next launch.
+                PrivilegedHelperRegistration.recordSuccessfulRegistration()
+            }
             #endif
             return Seams(
                 sample: {
