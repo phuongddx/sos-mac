@@ -644,7 +644,7 @@ struct ProtectionViewModelTests {
             #expect(viewModel.phase == .done(quarantinedCount: 0, failedCount: 1))
             let failure = try #require(viewModel.lastFailures.first)
             #expect(failure.name == "marker.bin")
-            #expect(failure.reason == "Moved to quarantine, but SOS Mac couldn't save it for restore. Find it in the Quarantine folder.")
+            #expect(failure.reason == "Moved to quarantine, but SOS Cleaner couldn't save it for restore. Find it in the Quarantine folder.")
             // It really moved: gone from its original path, present in the quarantine folder.
             #expect(!FileManager.default.fileExists(atPath: sandbox.badFile.path))
             let enumerator = FileManager.default.enumerator(atPath: sandbox.quarantineRoot.path)

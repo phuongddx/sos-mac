@@ -47,7 +47,7 @@ struct MenuBarPopover: View {
                 }
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("SOS Mac")
+                Text("SOS Cleaner")
                     .font(Theme.Font.headline)
                     .foregroundStyle(Theme.Color.textPrimary)
                 Text("Updates every 2 seconds")
@@ -62,7 +62,7 @@ struct MenuBarPopover: View {
             Button {
                 openSOSMac()
             } label: {
-                Label("Open SOS Mac", systemImage: "arrow.up.forward.app")
+                Label("Open SOS Cleaner", systemImage: "arrow.up.forward.app")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .keyboardShortcut("o", modifiers: .command)

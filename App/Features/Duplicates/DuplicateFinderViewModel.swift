@@ -216,7 +216,7 @@ final class DuplicateFinderViewModel {
     /// The text of the error state's body (OD-18: instructions in text, no button — Full Disk
     /// Access has no documented URL). The engine's own reason comes first.
     static func failureText(reason: String) -> String {
-        "\(reason) If SOS Mac can't read your Home folder, check that it has Full Disk Access in System Settings › Privacy & Security."
+        "\(reason) If SOS Cleaner can't read your Home folder, check that it has Full Disk Access in System Settings › Privacy & Security."
     }
 
     private func install(groups newGroups: [DuplicateGroup]) {

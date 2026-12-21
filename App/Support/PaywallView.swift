@@ -48,7 +48,7 @@ struct PaywallView: View {
                            symbol: "lock.badge.checkmark",
                            size: .row)
             VStack(alignment: .leading, spacing: 2) {
-                Text("SOS Mac Pro")
+                Text("SOS Cleaner Pro")
                     .font(Theme.Font.title3)
                     .foregroundStyle(Theme.Color.textPrimary)
                 Text("\(feature.rawValue) can clean, delete and quarantine once you unlock Pro. Scanning and reviewing everything stays free.")
@@ -185,7 +185,7 @@ struct PaywallView: View {
 }
 
 /// Paywall legal links (guideline 3.1.2). Terms of Use is Apple's standard
-/// EULA; Privacy is the SOS Mac landing site's policy. A build can still
+/// EULA; Privacy is the SOS Cleaner landing site's policy. A build can still
 /// override either through Info.plist (`ProTermsURL`, `ProPrivacyURL`).
 enum PaywallLinks {
     static let defaultTermsURL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"

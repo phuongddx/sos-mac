@@ -400,7 +400,7 @@ private struct ProtectionScreen: View {
                 ReviewDetailView.KeyRow(label: "Size", value: ConfirmItemList.sizeText(for: finding.size))
                 ReviewDetailView.Explanation(
                     leadIn: "Quarantine is reversible.",
-                    text: "The file moves to a folder only SOS Mac uses. Restore puts it back where it was.")
+                    text: "The file moves to a folder only SOS Cleaner uses. Restore puts it back where it was.")
             })
     }
 

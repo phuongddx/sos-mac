@@ -5,7 +5,7 @@ import CleanCore
 /// (disabled + spinner "Running…" while it runs), and the per-action inline banner under
 /// the row (spec §4.7):
 ///
-/// - `needsApproval` → `info` "Approve the SOS Mac helper" + **Open System Settings** (the
+/// - `needsApproval` → `info` "Approve the SOS Cleaner helper" + **Open System Settings** (the
 ///   documented Login Items deep link, OD-18);
 /// - `succeeded` → `ok` "Free up RAM finished" / "Flush DNS Cache finished";
 /// - `failed(message:)` → `err` "Couldn't free up RAM" / "Couldn't flush the DNS cache" +
@@ -23,7 +23,7 @@ struct MaintenanceRows: View {
             row(.freeRAM,
                 symbol: "memorychip",
                 title: "Free up RAM",
-                subtitle: "Asks macOS to release inactive memory. Needs the SOS Mac helper.",
+                subtitle: "Asks macOS to release inactive memory. Needs the SOS Cleaner helper.",
                 successTitle: "Free up RAM finished",
                 successText: "macOS released inactive memory.",
                 failureTitle: "Couldn't free up RAM")
@@ -115,7 +115,7 @@ struct MaintenanceRows: View {
         case .needsApproval:
             BannerView(
                 kind: .info,
-                title: "Approve the SOS Mac helper",
+                title: "Approve the SOS Cleaner helper",
                 text: "The first run installs a small helper. Turn it on in System Settings › General › Login Items & Extensions, then run again.") {
                 Button("Open System Settings") { viewModel.openLoginItemsSettings() }
                     .sosButton(.default)

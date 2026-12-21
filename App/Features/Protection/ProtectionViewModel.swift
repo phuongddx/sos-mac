@@ -494,7 +494,7 @@ final class ProtectionViewModel {
                     // for restore), and never pretend it is still where it was.
                     failures.append(QuarantineFailure(
                         name: name,
-                        reason: "Moved to quarantine, but SOS Mac couldn't save it for restore. Find it in the Quarantine folder."))
+                        reason: "Moved to quarantine, but SOS Cleaner couldn't save it for restore. Find it in the Quarantine folder."))
                 }
             } catch {
                 failures.append(QuarantineFailure(name: name, reason: Self.reason(for: error)))

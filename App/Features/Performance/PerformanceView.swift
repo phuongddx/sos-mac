@@ -7,7 +7,7 @@ import CleanCore
 /// grid, the maintenance rows with per-action inline banners, and the widget / login cards.
 ///
 /// Documented deviations from the prototype (also in the PR 12 gallery README):
-/// - **OD-14:** the login card reads "Open SOS Mac at login." — the switch registers the
+/// - **OD-14:** the login card reads "Open SOS Cleaner at login." — the switch registers the
 ///   **main app** as a login item, it does not start the menu bar widget.
 /// - The launch-agents list shows each entry's real path where the prototype shows a date
 ///   column; `LoginItemEntry` carries a path, not a date.
@@ -129,14 +129,14 @@ private struct PerformanceScreen: View {
             HStack(alignment: .top, spacing: Theme.Spacing.s3) {
                 cardHead(symbol: "power",
                          title: "Open at login",
-                         subtitle: "Open SOS Mac at login.")
+                         subtitle: "Open SOS Cleaner at login.")
                 Spacer(minLength: Theme.Spacing.s3)
-                Toggle("Open SOS Mac at login", isOn: Binding(
+                Toggle("Open SOS Cleaner at login", isOn: Binding(
                     get: { viewModel.launchAtLoginStatus == .enabled },
                     set: { viewModel.setLoginItem(enabled: $0) }))
                     .toggleStyle(.switch)
                     .labelsHidden()
-                    .accessibilityLabel("Open SOS Mac at login")
+                    .accessibilityLabel("Open SOS Cleaner at login")
                     .accessibilityIdentifier("performance-login-toggle")
             }
                 #if !MAS_BUILD

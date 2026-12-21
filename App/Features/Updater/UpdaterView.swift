@@ -92,12 +92,12 @@ private struct UpdaterScreen: View {
             module: module,
             title: "See which apps have updates",
             lede: count == 0
-                ? "SOS Mac looked in /Applications and ~/Applications and found no apps to check."
+                ? "SOS Cleaner looked in /Applications and ~/Applications and found no apps to check."
                 : "\(count) \(count == 1 ? "app" : "apps") found. Check reads each app's update feed over the network. Nothing is installed or changed.",
             bullets: [
                 .init(symbol: "arrow.triangle.2.circlepath",
                       title: "Apps with an update feed",
-                      text: "SOS Mac asks the feed for the newest version and compares it with the one installed."),
+                      text: "SOS Cleaner asks the feed for the newest version and compares it with the one installed."),
                 .init(symbol: "bag",
                       title: "App Store apps",
                       text: "Opens the App Store so you can update there."),
