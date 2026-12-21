@@ -1751,7 +1751,7 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "SOS Cleaner scans the Music folder in your Home for duplicate audio files and large items, for example the same song saved twice. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "SOS Cleaner scans the Desktop for large files and duplicates it can clean, for example an old .dmg installer or duplicate screenshots. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "SOS Cleaner scans Documents for duplicate files, for example the same PDF or photo saved twice, so you can free space. Nothing is removed until you confirm each list.";
-				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, so you can free space. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, and compares downloaded files' checksums against a reference list to flag known unwanted files, for example a fake installer. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1831,7 +1831,7 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "SOS Cleaner scans the Music folder in your Home for duplicate audio files and large items, for example the same song saved twice. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "SOS Cleaner scans the Desktop for large files and duplicates it can clean, for example an old .dmg installer or duplicate screenshots. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "SOS Cleaner scans Documents for duplicate files, for example the same PDF or photo saved twice, so you can free space. Nothing is removed until you confirm each list.";
-				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, so you can free space. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, and compares downloaded files' checksums against a reference list to flag known unwanted files, for example a fake installer. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -59,7 +59,7 @@ final class MASAccessStore {
     func requestHomeAccess() -> Bool {
         requestAccess(
             title: "Grant access to your Home folder",
-            message: "SOS Cleaner scans your Home folder for caches, logs and duplicate files it can clean, for example old .dmg installers in Downloads and duplicate photos in Documents. Nothing is moved or deleted until you confirm each list.",
+            message: "SOS Cleaner scans your Home folder for caches, logs and duplicate files it can clean, for example old .dmg installers in Downloads and duplicate photos in Documents. Its Protection feature also compares file checksums in Downloads, login items and browser extensions against a reference list to flag known unwanted files, for example a fake installer. Nothing is moved or deleted until you confirm each list.",
             key: Self.homeKey,
             assign: { [weak self] root in self?.homeRoot = root }
         )

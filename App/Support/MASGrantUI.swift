@@ -57,7 +57,7 @@ enum MASGrantKind {
     var text: String {
         switch self {
         case .home:
-            "SOS Cleaner needs your Home folder to scan caches, logs and duplicate files, for example old .dmg installers in Downloads. Choose the folder once; scans stay disabled until then."
+            "SOS Cleaner needs your Home folder to scan caches, logs and duplicate files, for example old .dmg installers in Downloads, and so its Protection feature can compare file checksums against a reference list and flag known unwanted files, for example a fake installer. Choose the folder once; scans stay disabled until then."
         case .applications:
             "SOS Cleaner needs the Applications folder to list installed apps, check for updates and find leftovers, for example files an app you deleted left behind. Choose the folder once."
         }
