@@ -49,7 +49,7 @@ struct UpdaterGroup: Identifiable, Equatable {
             case .updates: nil
             case .appStore: "Opens the App Store so you can update there."
             case .upToDate: nil
-            case .noFeed: "These apps have no update feed SOS Mac can read."
+            case .noFeed: "These apps have no update feed SOS Cleaner can read."
             case .couldntCheck: "Their update feed didn't answer. They are not shown as up to date."
             case .notChecked: "These apps haven't been checked yet."
             }

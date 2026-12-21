@@ -153,6 +153,7 @@
 		A78AA183FA0C7CEFF95C00F2 /* ReviewDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DDC358DCDA218387296058 /* ReviewDetailView.swift */; };
 		A7A098CF2E0178C14495AB61 /* ConfirmSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D6532E86C417CF0E2E16125 /* ConfirmSheetTests.swift */; };
 		AA2817FF9998CAB23B773CBE /* ConfirmItemList.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6A59A503F6AE960C6CD51B4 /* ConfirmItemList.swift */; };
+		ADAA89B5A656015F7DFD498D /* AppReviewMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F328508A503301DC67E9E07 /* AppReviewMetadataTests.swift */; };
 		AEEA9081BF97339C34C49C8E /* AuroraSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A8F91780FF146ADC79C0C93 /* AuroraSurface.swift */; };
 		AFB2B892FDA7C38B6387D358 /* UITestHooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C400BD0033715B73C6C5FE06 /* UITestHooks.swift */; };
 		B096B87FEAC5EC82BADE0C25 /* ReviewGroupRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EFB74DF3E71FED7ADC9C9BB /* ReviewGroupRow.swift */; };
@@ -339,6 +340,7 @@
 		61F9222D01A9BB3EFA06D707 /* ResultsHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsHeaderView.swift; sourceTree = "<group>"; };
 		68651E3F484F9D5B790F279C /* SidebarNavRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarNavRow.swift; sourceTree = "<group>"; };
 		6E0B72A04198D2C4C56BD2A9 /* BadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BadgeView.swift; sourceTree = "<group>"; };
+		6F328508A503301DC67E9E07 /* AppReviewMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewMetadataTests.swift; sourceTree = "<group>"; };
 		73189B75ABC2BD11A9F61700 /* ElevationModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevationModifier.swift; sourceTree = "<group>"; };
 		74AECFD5CAB894ECF247EFEB /* ModuleScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleScreen.swift; sourceTree = "<group>"; };
 		76184FEEBA8FE1C6A9A2937D /* UITestFixtures+Protection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UITestFixtures+Protection.swift"; sourceTree = "<group>"; };
@@ -467,6 +469,7 @@
 		004F0D8395DB7AE58C21A421 /* SOSMacMASTests */ = {
 			isa = PBXGroup;
 			children = (
+				6F328508A503301DC67E9E07 /* AppReviewMetadataTests.swift */,
 				BF001B8E4794CB60B42F95A3 /* SignatureUpdatePolicyTests.swift */,
 				402ADA4E7497DB56B21C8981 /* StoreKitProTests.swift */,
 			);
@@ -1344,6 +1347,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ADAA89B5A656015F7DFD498D /* AppReviewMetadataTests.swift in Sources */,
 				78391006288019886FAA1F38 /* SignatureUpdatePolicyTests.swift in Sources */,
 				00C977E53F0CE2984F663602 /* StoreKitProTests.swift in Sources */,
 			);
@@ -1673,6 +1677,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1716,7 +1721,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1740,9 +1745,13 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "SOS Cleaner scans the Music folder in your Home for duplicate audio files and large items, for example the same song saved twice. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "SOS Cleaner scans the Desktop for large files and duplicates it can clean, for example an old .dmg installer or duplicate screenshots. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "SOS Cleaner scans Documents for duplicate files, for example the same PDF or photo saved twice, so you can free space. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, and compares downloaded files' checksums against a reference list to flag known unwanted files, for example a fake installer. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1789,6 +1798,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1815,9 +1825,13 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "SOS Cleaner scans the Music folder in your Home for duplicate audio files and large items, for example the same song saved twice. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "SOS Cleaner scans the Desktop for large files and duplicates it can clean, for example an old .dmg installer or duplicate screenshots. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "SOS Cleaner scans Documents for duplicate files, for example the same PDF or photo saved twice, so you can free space. Nothing is removed until you confirm each list.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, and compares downloaded files' checksums against a reference list to flag known unwanted files, for example a fake installer. Nothing is removed until you confirm each list.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1843,6 +1857,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1868,6 +1883,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1912,7 +1928,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "SOS Mac";
+				INFOPLIST_KEY_CFBundleDisplayName = "SOS Cleaner";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

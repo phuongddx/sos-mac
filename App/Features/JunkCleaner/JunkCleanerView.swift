@@ -268,7 +268,7 @@ private struct JunkCleanerScreen: View {
             if viewModel.currentLocation?.requiresPrivilegedHelper == true {
                 BannerView(kind: .info,
                            title: "Needs your approval",
-                           text: "Moving these uses the SOS Mac helper. macOS asks for your password once.")
+                           text: "Moving these uses the SOS Cleaner helper. macOS asks for your password once.")
             }
         }
     }

@@ -500,7 +500,7 @@ private struct CloudCleanupScreen: View {
     private func serverDeleteBanner(_ provider: CloudCleanupViewModel.Provider) -> BannerView {
         BannerView(kind: .warn,
                    title: "Deleting here is not Move to Trash",
-                   text: "Files go to \(provider.rawValue)’s own trash, on \(provider.rawValue)’s servers. SOS Mac can’t undo it.")
+                   text: "Files go to \(provider.rawValue)’s own trash, on \(provider.rawValue)’s servers. SOS Cleaner can’t undo it.")
     }
 
     // MARK: - Cleaning, done, empty, error
@@ -521,7 +521,7 @@ private struct CloudCleanupScreen: View {
             eyebrow: provider == .iCloudDrive ? "Moving to Trash" : "Deleting",
             lede: provider == .iCloudDrive
                 ? "You can put items back from the Trash in Finder."
-                : "They go to \(provider.rawValue)’s own trash. SOS Mac can’t undo this.",
+                : "They go to \(provider.rawValue)’s own trash. SOS Cleaner can’t undo this.",
             progress: fraction,
             progressLeading: progress.map { "\($0.attemptedCount) of \($0.totalCount)" },
             path: provider == .iCloudDrive ? progress?.currentPath : nil)

@@ -222,7 +222,7 @@ struct ConfirmSheet: View {
                     paragraph("System Caches are included: macOS will ask for your password once.")
                 }
             case .cloud:
-                paragraph("These files are deleted on \(model.cloudProvider)'s servers, not moved to the Trash on this Mac. You can restore them only from \(model.cloudProvider)'s own trash, and SOS Mac can't undo this.")
+                paragraph("These files are deleted on \(model.cloudProvider)'s servers, not moved to the Trash on this Mac. You can restore them only from \(model.cloudProvider)'s own trash, and SOS Cleaner can't undo this.")
             case .uninstall:
                 if let appName = model.appName {
                     paragraph("Quit \(appName) first if it's open. You can put everything back from the Trash in Finder.")
@@ -233,7 +233,7 @@ struct ConfirmSheet: View {
                     paragraph("You can download it again from the App Store.")
                 }
             case .quarantine:
-                paragraph("SOS Mac moves it to a folder where it can't run. You can restore it from the Quarantine list at any time.")
+                paragraph("SOS Cleaner moves it to a folder where it can't run. You can restore it from the Quarantine list at any time.")
             case .cleanupList:
                 paragraph("Uncheck anything you want to keep. You can put items back from the Trash in Finder.")
             }

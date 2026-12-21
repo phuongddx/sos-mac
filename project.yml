@@ -38,7 +38,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
         # bundle and executable name.
-        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Cleaner"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
@@ -86,6 +86,8 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
+        # The helper's name in System Settings › Login Items; matches the app.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Cleaner"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
@@ -117,6 +119,8 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
+        # The helper's name in System Settings › Login Items; matches the app.
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Cleaner"
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
@@ -156,7 +160,15 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Finder/Dock/menu name; PRODUCT_NAME (SOSMac / SOSMacMAS) stays the
         # bundle and executable name.
-        INFOPLIST_KEY_CFBundleDisplayName: "SOS Mac"
+        INFOPLIST_KEY_CFBundleDisplayName: "SOS Cleaner"
+        # Guideline 5.1.1(ii): each purpose string states the reason and a
+        # real example. Music: the app reads ~/Music only inside the granted
+        # Home folder (Duplicate Finder, Space Lens); NSAppleMusicUsageDescription
+        # is Apple's documented key for music access (macOS 15+).
+        INFOPLIST_KEY_NSDesktopFolderUsageDescription: "SOS Cleaner scans the Desktop for large files and duplicates it can clean, for example an old .dmg installer or duplicate screenshots. Nothing is removed until you confirm each list."
+        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: "SOS Cleaner scans Documents for duplicate files, for example the same PDF or photo saved twice, so you can free space. Nothing is removed until you confirm each list."
+        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: "SOS Cleaner scans Downloads for old installers and duplicate files, for example a .dmg you installed long ago, and compares downloaded files' checksums against a reference list to flag known unwanted files, for example a fake installer. Nothing is removed until you confirm each list."
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: "SOS Cleaner scans the Music folder in your Home for duplicate audio files and large items, for example the same song saved twice. Nothing is removed until you confirm each list."
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

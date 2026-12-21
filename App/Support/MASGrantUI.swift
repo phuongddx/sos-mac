@@ -57,9 +57,9 @@ enum MASGrantKind {
     var text: String {
         switch self {
         case .home:
-            "Sandboxed apps can't read your Home folder until you choose it once. Scans are disabled until then — nothing is guessed."
+            "SOS Cleaner needs your Home folder to scan caches, logs and duplicate files, for example old .dmg installers in Downloads, and so its Protection feature can compare file checksums against a reference list and flag known unwanted files, for example a fake installer. Choose the folder once; scans stay disabled until then."
         case .applications:
-            "Sandboxed apps can't list installed apps until you choose the Applications folder once."
+            "SOS Cleaner needs the Applications folder to list installed apps, check for updates and find leftovers, for example files an app you deleted left behind. Choose the folder once."
         }
     }
 

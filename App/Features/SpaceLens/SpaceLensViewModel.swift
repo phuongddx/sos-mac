@@ -791,7 +791,7 @@ final class SpaceLensViewModel {
         // unreadable root is told apart from a genuinely empty folder before scanning.
         guard FileManager.default.isReadableFile(atPath: rootPath) else {
             guard !Task.isCancelled else { return }
-            phase = .failed(message: "SOS Mac couldn’t open this folder. Check that it exists and that you have permission to read it.")
+            phase = .failed(message: "SOS Cleaner couldn’t open this folder. Check that it exists and that you have permission to read it.")
             return
         }
 
@@ -1121,7 +1121,7 @@ extension SpaceLensViewModel {
             resetScanState()
             rootPath = UITestFixtures.home
             showsFixtureVolumesOnly = true
-            phase = .failed(message: "SOS Mac couldn’t open this folder. Check that it exists and that you have permission to read it.")
+            phase = .failed(message: "SOS Cleaner couldn’t open this folder. Check that it exists and that you have permission to read it.")
         }
     }
 

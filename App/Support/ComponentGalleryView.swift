@@ -255,7 +255,7 @@ struct ComponentGalleryView: View {
             BannerView(kind: .warn, title: "Similar isn't identical",
                        text: "There's no preview or similarity score yet, so check each image before you move it.")
             BannerView(kind: .err, title: "Couldn't read 3 folders",
-                       text: "SOS Mac needs Full Disk Access to scan them.") {
+                       text: "SOS Cleaner needs Full Disk Access to scan them.") {
                 Button("Try Again") {}.sosButton(.default)
             }
             BannerView(kind: .ok, title: "Free up RAM finished", text: "macOS released inactive memory.")
@@ -392,7 +392,7 @@ struct ComponentGalleryView: View {
             case .start:
                 StartView(module: Self.junkModule,
                           title: "Clear caches and old logs",
-                          lede: "SOS Mac finds caches and old logs the apps themselves created, and shows you every file before anything moves.",
+                          lede: "SOS Cleaner finds caches and old logs the apps themselves created, and shows you every file before anything moves.",
                           bullets: [
                               .init(symbol: "trash", title: "Junk & Cache", text: "App caches, old logs and app support caches. 4 locations, no extra permission."),
                               .init(symbol: "key", title: "System Caches", text: "Needs your approval once. Never selected for you."),
@@ -430,7 +430,7 @@ struct ComponentGalleryView: View {
                               text: "Your caches and logs are already clear in all 4 locations.")
             case .error:
                 statusContent(kind: .error, title: "The scan stopped",
-                              text: "SOS Mac couldn't read /Library/Caches. The other 3 locations weren't affected.")
+                              text: "SOS Cleaner couldn't read /Library/Caches. The other 3 locations weren't affected.")
             }
         }
     }
@@ -462,7 +462,7 @@ struct ComponentGalleryView: View {
                 }
                 .padding(.bottom, Theme.Spacing.s4)
                 BannerView(kind: .info, title: "3 files were skipped",
-                           text: "SOS Mac needs your approval to read System Caches.")
+                           text: "SOS Cleaner needs your approval to read System Caches.")
             }
             .padding(EdgeInsets(top: Theme.Spacing.s2, leading: 40, bottom: Theme.Spacing.s2, trailing: 40))
         }
@@ -479,7 +479,7 @@ struct ComponentGalleryView: View {
                 isDeselectAllEnabled: true,
                 selectAll: {}, deselectAll: {},
                 banner: AnyView(BannerView(kind: .info, title: "Needs your approval",
-                                           text: "Moving these uses the SOS Mac helper. macOS asks for your password once.")
+                                           text: "Moving these uses the SOS Cleaner helper. macOS asks for your password once.")
                     .padding(.bottom, Theme.Spacing.s2))),
             items: reviewItems,
             onToggleItem: { _ in },
@@ -560,7 +560,7 @@ struct ComponentGalleryView: View {
     private var start: some View {
         StartView(module: Self.junkModule,
                   title: "Clear caches and old logs",
-                  lede: "SOS Mac finds caches and old logs the apps themselves created, and shows you every file before anything moves.",
+                  lede: "SOS Cleaner finds caches and old logs the apps themselves created, and shows you every file before anything moves.",
                   bullets: [
                       .init(symbol: "trash", title: "Junk & Cache", text: "App caches, old logs and app support caches. 3 locations, no extra permission."),
                       .init(symbol: "doc.on.doc", title: "Nothing is moved without you", text: "Every file is listed for review first; removal always needs the confirmation."),
@@ -629,10 +629,10 @@ struct ComponentGalleryView: View {
                           actions: { Button("Scan Again") {}.sosButton(.default) })
                 .frame(maxWidth: .infinity)
             statusContent(kind: .neutral, symbol: "app.dashed", title: "No apps found",
-                          text: "There are no apps in /Applications that SOS Mac can remove. Apps that came with macOS aren't listed.")
+                          text: "There are no apps in /Applications that SOS Cleaner can remove. Apps that came with macOS aren't listed.")
                 .frame(maxWidth: .infinity)
             statusContent(kind: .error, symbol: "exclamationmark.triangle", title: "The scan stopped",
-                          text: "SOS Mac couldn't read your Home folder. Check that it has Full Disk Access in System Settings › Privacy & Security.",
+                          text: "SOS Cleaner couldn't read your Home folder. Check that it has Full Disk Access in System Settings › Privacy & Security.",
                           actions: {
                               Button("Try Again") {}.sosButton(.prominent)
                               Button("Open System Settings") {}.sosButton(.default)

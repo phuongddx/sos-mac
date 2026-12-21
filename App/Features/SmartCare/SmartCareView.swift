@@ -634,7 +634,7 @@ private struct SmartCareReviewDetail: View {
                 }
                 ReviewDetailView.Explanation(leadIn: isKeep ? "Kept:" : "Extra copy:",
                                              text: isKeep
-                                             ? "the newest copy of this set by modified date. SOS Mac never selects it, so the set always keeps one file."
+                                             ? "the newest copy of this set by modified date. SOS Cleaner never selects it, so the set always keeps one file."
                                              : "a copy of “\(group?.title ?? "the set")”. The newest copy stays on your Mac; moving this one is safe.")
             } else {
                 if let rule = item.item.sourceLabel {

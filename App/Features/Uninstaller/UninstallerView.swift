@@ -357,7 +357,7 @@ private struct UninstallerScreen: View {
             kind: .neutral,
             symbol: "square.grid.2x2",
             title: "No apps found",
-            text: "SOS Mac looked in /Applications and ~/Applications and found no apps to inspect.") {
+            text: "SOS Cleaner looked in /Applications and ~/Applications and found no apps to inspect.") {
             Button("Check Again") { viewModel.checkAgain() }
                 .sosButton(.default)
                 .accessibilityIdentifier("uninstaller-check-again-empty")

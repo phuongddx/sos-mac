@@ -59,7 +59,7 @@ final class MASAccessStore {
     func requestHomeAccess() -> Bool {
         requestAccess(
             title: "Grant access to your Home folder",
-            message: "SOS Mac scans caches, logs, duplicates and threats inside your Home folder. Nothing is moved without your confirmation.",
+            message: "SOS Cleaner scans your Home folder for caches, logs and duplicate files it can clean, for example old .dmg installers in Downloads and duplicate photos in Documents. Its Protection feature also compares file checksums in Downloads, login items and browser extensions against a reference list to flag known unwanted files, for example a fake installer. Nothing is moved or deleted until you confirm each list.",
             key: Self.homeKey,
             assign: { [weak self] root in self?.homeRoot = root }
         )
@@ -70,7 +70,7 @@ final class MASAccessStore {
     func requestApplicationsAccess() -> Bool {
         requestAccess(
             title: "Grant access to Applications",
-            message: "SOS Mac reads installed apps' versions to list updates and leftovers. Pick the Applications folder.",
+            message: "SOS Cleaner reads the apps you have installed to list updates and remove leftovers, for example files an app you deleted left behind. Pick the Applications folder.",
             key: Self.applicationsKey,
             assign: { [weak self] root in self?.applicationsRoot = root }
         )

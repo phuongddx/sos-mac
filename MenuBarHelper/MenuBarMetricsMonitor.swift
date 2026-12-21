@@ -20,9 +20,9 @@ final class MenuBarMetricsMonitor {
 
     /// Sample text; the label view holds a fixed frame (hidden "CPU 100%") so the menu
     /// bar item does not reflow between samples. Padding keeps the numeral field
-    /// visually aligned until the first sample replaces "SOS Mac".
+    /// visually aligned until the first sample replaces "SOS Cleaner".
     var labelText: String {
-        cpuPercent.map { String(format: "CPU %3.0f%%", $0) } ?? "SOS Mac"
+        cpuPercent.map { String(format: "CPU %3.0f%%", $0) } ?? "SOS Cleaner"
     }
 
     var memoryFraction: Double? {
